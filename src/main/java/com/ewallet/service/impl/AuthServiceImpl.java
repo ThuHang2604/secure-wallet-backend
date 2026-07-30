@@ -4,6 +4,7 @@ import com.ewallet.dto.auth.LoginRequest;
 import com.ewallet.dto.auth.LoginResponse;
 import com.ewallet.dto.auth.RegisterRequest;
 import com.ewallet.service.AuthService;
+import com.ewallet.service.JwtService;
 import com.ewallet.exception.BadRequestException;
 import com.ewallet.entity.User;
 
@@ -18,6 +19,8 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
 
     private final PasswordEncoder passwordEncoder;
+
+    private final JwtService jwtService;
 
     @Override
     public void register(RegisterRequest request) {
@@ -40,8 +43,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public LoginResponse login(LoginRequest request) {
-        System.out.println("LOGIN SERVICE CALLED");
+    public LoginResponse login(LoginRequest request) { 
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new BadRequestException("Invalid email or password"));
 
@@ -49,7 +51,9 @@ public class AuthServiceImpl implements AuthService {
             throw new BadRequestException("Invalid email or password");
         }
 
-        return new LoginResponse("Login successful", user.getUsername(), user.getEmail());
+        String token = jwtService.generateToken(user.getEmail());
+
+        return new LoginResponse(token, user.getUsername(), user.getEmail());
 
     }
 }
