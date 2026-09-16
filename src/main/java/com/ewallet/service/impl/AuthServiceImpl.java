@@ -7,6 +7,7 @@ import com.ewallet.service.AuthService;
 import com.ewallet.service.JwtService;
 import com.ewallet.exception.BadRequestException;
 import com.ewallet.entity.User;
+import com.ewallet.dto.auth.UserResponse;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -43,7 +44,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public LoginResponse login(LoginRequest request) { 
+    public LoginResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new BadRequestException("Invalid email or password"));
 
@@ -55,5 +56,17 @@ public class AuthServiceImpl implements AuthService {
 
         return new LoginResponse(token, user.getUsername(), user.getEmail());
 
+    }
+
+    @Override
+    public UserResponse getCurrentUser(String email) {
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new BadRequestException("User not found"));
+
+        return new UserResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getEmail());
     }
 }
