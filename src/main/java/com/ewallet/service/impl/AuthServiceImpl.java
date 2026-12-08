@@ -48,6 +48,10 @@ public class AuthServiceImpl implements AuthService {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new BadRequestException("Invalid email or password"));
 
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
+            throw new BadRequestException("Account is disabled");
+        }
+
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw new BadRequestException("Invalid email or password");
         }
