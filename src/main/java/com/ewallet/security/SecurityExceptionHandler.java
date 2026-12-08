@@ -36,7 +36,7 @@ public class SecurityExceptionHandler
                 response,
                 HttpStatus.UNAUTHORIZED,
                 "UNAUTHENTICATED",
-                "Bạn cần đăng nhập hoặc cung cấp JWT hợp lệ"
+                "Authentication is required or the token is invalid"
         );
     }
 
@@ -52,7 +52,7 @@ public class SecurityExceptionHandler
                 response,
                 HttpStatus.FORBIDDEN,
                 "ACCESS_DENIED",
-                "Bạn không có quyền truy cập tài nguyên này"
+                "You do not have permission to access this resource"
         );
     }
 

@@ -28,12 +28,14 @@ public class JwtService {
                 .subject(email)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
-                .signWith(getSignInKey())
+                .signWith(getSignInKey(), Jwts.SIG.HS256)
                 .compact();
     }
 
     private Claims extractAllClaims(String token) {
+        // Only HS256: the other HMAC algorithms would also verify against the same secret
         return Jwts.parser()
+                .sig().remove(Jwts.SIG.HS384).remove(Jwts.SIG.HS512).and()
                 .verifyWith(getSignInKey())
                 .build()
                 .parseSignedClaims(token)

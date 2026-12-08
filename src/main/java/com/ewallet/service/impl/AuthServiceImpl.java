@@ -7,6 +7,7 @@ import com.ewallet.service.AuthService;
 import com.ewallet.service.JwtService;
 import com.ewallet.exception.BadRequestException;
 import com.ewallet.exception.ConflictException;
+import com.ewallet.exception.InvalidCredentialsException;
 import com.ewallet.entity.User;
 import com.ewallet.dto.auth.UserResponse;
 
@@ -58,12 +59,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public LoginResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new BadRequestException("Invalid credentials"));
+                .orElseThrow(InvalidCredentialsException::new);
 
         // Same message for both cases so the response does not reveal that an account is disabled
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())
                 || !Boolean.TRUE.equals(user.getIsActive())) {
-            throw new BadRequestException("Invalid credentials");
+            throw new InvalidCredentialsException();
         }
 
         String token = jwtService.generateToken(user.getEmail());
