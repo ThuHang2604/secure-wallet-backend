@@ -1,0 +1,574 @@
+{
+  "components" : {
+    "schemas" : {
+      "ApiErrorResponse" : {
+        "description" : "The body of every error response",
+        "properties" : {
+          "code" : {
+            "description" : "Stable identifier of the error",
+            "enum" : [
+              "VALIDATION_ERROR",
+              "MALFORMED_REQUEST",
+              "BAD_REQUEST",
+              "INVALID_CREDENTIALS",
+              "UNAUTHENTICATED",
+              "ACCESS_DENIED",
+              "NOT_FOUND",
+              "METHOD_NOT_ALLOWED",
+              "NOT_ACCEPTABLE",
+              "CONFLICT",
+              "UNSUPPORTED_MEDIA_TYPE",
+              "INTERNAL_ERROR"
+            ],
+            "type" : "string"
+          },
+          "message" : {
+            "description" : "English text for people; may change",
+            "example" : "Email already in use",
+            "type" : "string"
+          },
+          "path" : {
+            "example" : "/api/auth/register",
+            "type" : "string"
+          },
+          "requestId" : {
+            "description" : "Same value as the X-Request-Id response header",
+            "type" : "string"
+          },
+          "status" : {
+            "description" : "HTTP status code",
+            "example" : 409,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "message",
+          "path",
+          "requestId",
+          "status",
+          "timestamp"
+        ]
+      },
+      "LoginRequest" : {
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "password" : {
+            "maxLength" : 72,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email",
+          "password"
+        ],
+        "type" : "object"
+      },
+      "LoginResponse" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email",
+          "token",
+          "username"
+        ],
+        "type" : "object"
+      },
+      "RegisterRequest" : {
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "password" : {
+            "description" : "Also limited to 72 bytes in UTF-8",
+            "maxLength" : 72,
+            "minLength" : 8,
+            "type" : "string"
+          },
+          "username" : {
+            "maxLength" : 50,
+            "minLength" : 3,
+            "pattern" : "^[A-Za-z0-9._-]*$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email",
+          "password",
+          "username"
+        ],
+        "type" : "object"
+      },
+      "UserResponse" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [
+              "USER",
+              "ADMIN"
+            ],
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email",
+          "role",
+          "username"
+        ],
+        "type" : "object"
+      },
+      "WalletResponse" : {
+        "properties" : {
+          "balance" : {
+            "description" : "Whole number of dong, as a string so that clients do not lose precision",
+            "example" : "150000",
+            "pattern" : "^[0-9]+$",
+            "type" : "string"
+          },
+          "currency" : {
+            "enum" : [
+              "VND"
+            ],
+            "type" : "string"
+          },
+          "id" : {
+            "description" : "Public identifier of the wallet",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [
+              "ACTIVE",
+              "LOCKED"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "balance",
+          "currency",
+          "id",
+          "status"
+        ],
+        "type" : "object"
+      }
+    },
+    "securitySchemes" : {
+      "bearerAuth" : {
+        "bearerFormat" : "JWT",
+        "in" : "header",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  },
+  "info" : {
+    "contact" : {
+      "email" : "admin@ewallet.com",
+      "name" : "E-Wallet Team"
+    },
+    "description" : "Secure Digital Wallet Backend API (simulated, no real money).\n\n## Authentication\nCall `POST /api/auth/login`, then send `Authorization: Bearer <token>`. Tokens expire (15 minutes by default) and there is no refresh token yet: on `UNAUTHENTICATED`, log in again. Do not send the header to register or login: an invalid or expired token is rejected there too.\n\n## Errors\nEvery error has the `ApiErrorResponse` body. Decide what to do and what to show from `code`, which is stable; `message` is English text that may change.\n\n| Status | Code | Meaning |\n|---|---|---|\n| 400 | `VALIDATION_ERROR` | A field is invalid; the message lists the problems |\n| 400 | `MALFORMED_REQUEST` | The body is missing or not valid JSON |\n| 400 | `BAD_REQUEST` | The request cannot be processed |\n| 401 | `INVALID_CREDENTIALS` | Login failed: wrong email or password, or the account is disabled |\n| 401 | `UNAUTHENTICATED` | The token is missing, invalid or expired, or the account is disabled |\n| 403 | `ACCESS_DENIED` | The account's role, or the browser origin, is not allowed to do this |\n| 404 | `NOT_FOUND` | No such resource |\n| 405 | `METHOD_NOT_ALLOWED` | The path does not support this HTTP method |\n| 406 | `NOT_ACCEPTABLE` | No response in the requested format |\n| 409 | `CONFLICT` | The username or email is already taken |\n| 415 | `UNSUPPORTED_MEDIA_TYPE` | Send the body as application/json |\n| 500 | `INTERNAL_ERROR` | Unexpected server error; quote the requestId when reporting it |\n\n## Request IDs\nEvery response has an `X-Request-Id` header, repeated as `requestId` in error bodies. A client may send its own (1-64 characters of `A-Z a-z 0-9 . _ -`), otherwise one is generated.\n",
+    "title" : "E-Wallet API",
+    "version" : "v1.0"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/api/admin/dashboard" : {
+      "get" : {
+        "operationId" : "getAdminDashboard",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/plain" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "Dashboard"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ACCESS_DENIED`: The account's role, or the browser origin, is not allowed to do this"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "Admin dashboard (ADMIN role only)",
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/api/auth/login" : {
+      "post" : {
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description" : "Logged in"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`MALFORMED_REQUEST`: The body is missing or not valid JSON"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INVALID_CREDENTIALS`: Login failed: wrong email or password, or the account is disabled\n\n`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNSUPPORTED_MEDIA_TYPE`: Send the body as application/json"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Get an access token",
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/api/auth/me" : {
+      "get" : {
+        "operationId" : "getCurrentUser",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description" : "Current user"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "The logged-in user",
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/api/auth/register" : {
+      "post" : {
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/plain" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "Account created"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`MALFORMED_REQUEST`: The body is missing or not valid JSON"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`CONFLICT`: The username or email is already taken"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNSUPPORTED_MEDIA_TYPE`: Send the body as application/json"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Create an account",
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/api/wallets" : {
+      "get" : {
+        "description" : "Each user has one VND wallet, created at registration.",
+        "operationId" : "getWallets",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/WalletResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "Wallets"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "The logged-in user's wallets",
+        "tags" : [
+          "wallet-controller"
+        ]
+      }
+    },
+    "/api/wallets/{publicId}" : {
+      "get" : {
+        "description" : "Another user's wallet is reported as not found.",
+        "operationId" : "getWallet",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "publicId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WalletResponse"
+                }
+              }
+            },
+            "description" : "Wallet"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`BAD_REQUEST`: The request cannot be processed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`NOT_FOUND`: No such resource"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "One of the logged-in user's wallets",
+        "tags" : [
+          "wallet-controller"
+        ]
+      }
+    }
+  },
+  "security" : [
+    {
+      "bearerAuth" : [ ]
+    }
+  ]
+}

@@ -31,6 +31,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return error(ErrorCode.BAD_REQUEST, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<Object> handleNotFoundException(NotFoundException ex, HttpServletRequest request) {
+        return error(ErrorCode.NOT_FOUND, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<Object> handleConflictException(ConflictException ex, HttpServletRequest request) {
         return error(ErrorCode.CONFLICT, ex.getMessage(), request);

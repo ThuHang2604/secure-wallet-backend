@@ -75,6 +75,34 @@ class UserMigrationTest {
         assertThat(flyway("3").info().current().getVersion().getVersion()).isEqualTo("2");
     }
 
+    @Test
+    void existingUsersGetOneEmptyWalletEach() {
+        insert("nina", "nina@example.com");
+        insert("omar", "omar@example.com");
+        jdbc.update("UPDATE users SET is_active = false WHERE username = 'omar'");
+
+        flyway("4").migrate();
+
+        assertThat(jdbc.queryForList("SELECT u.username || ' ' || w.currency || ' ' || w.balance || ' ' || w.status "
+                + "FROM wallets w JOIN users u ON u.id = w.user_id ORDER BY u.id", String.class))
+                .containsExactly("nina VND 0.00 ACTIVE", "omar VND 0.00 ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT count(DISTINCT public_id) FROM wallets", Integer.class)).isEqualTo(2);
+    }
+
+    @Test
+    void walletsRejectANegativeBalanceAndASecondWalletForTheSameUser() {
+        insert("pia", "pia@example.com");
+        flyway("4").migrate();
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE wallets SET balance = -0.01"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("wallets_balance_check");
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO wallets (public_id, user_id, currency, status, "
+                + "created_at, updated_at) SELECT gen_random_uuid(), id, 'VND', 'ACTIVE', now(), now() FROM users"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("wallets_user_id_key");
+    }
+
     private List<String> usernames() {
         return jdbc.queryForList("SELECT username FROM users ORDER BY id", String.class);
     }
