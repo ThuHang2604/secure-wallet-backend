@@ -9,15 +9,16 @@ import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-/** V2 runs against existing data, which the other tests (empty databases) never have. */
+/** Migrations that depend on existing data, which the other tests (empty databases) never have. */
 @Testcontainers
-class EmailMigrationTest {
+class UserMigrationTest {
 
     @Container
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
@@ -50,6 +51,32 @@ class EmailMigrationTest {
         assertThatThrownBy(() -> flyway("2").migrate()).isInstanceOf(FlywayException.class);
 
         assertThat(emails()).containsExactly("Kim@example.com", "kim@example.com");
+    }
+
+    @Test
+    void usernamesBecomeUniqueIgnoringCaseAndKeepTheirCase() {
+        insert("Liam", "liam@example.com");
+
+        flyway("3").migrate();
+
+        assertThat(usernames()).containsExactly("Liam");
+        assertThatThrownBy(() -> insert("LIAM", "other@example.com"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void usernamesDifferingOnlyByCaseStopTheMigrationUnchanged() {
+        insert("Mia", "mia@example.com");
+        insert("mia", "mia2@example.com");
+
+        assertThatThrownBy(() -> flyway("3").migrate()).isInstanceOf(FlywayException.class);
+
+        assertThat(usernames()).containsExactly("Mia", "mia");
+        assertThat(flyway("3").info().current().getVersion().getVersion()).isEqualTo("2");
+    }
+
+    private List<String> usernames() {
+        return jdbc.queryForList("SELECT username FROM users ORDER BY id", String.class);
     }
 
     private Flyway flyway(String target) {

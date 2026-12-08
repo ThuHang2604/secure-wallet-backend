@@ -47,7 +47,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private void rejectDuplicates(RegisterRequest request) {
-        if (userRepository.existsByUsername(request.getUsername())) {
+        if (userRepository.existsByUsernameIgnoringCase(request.getUsername())) {
             throw new ConflictException("Username already exists");
         }
 

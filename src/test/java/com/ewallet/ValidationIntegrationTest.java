@@ -79,6 +79,24 @@ class ValidationIntegrationTest {
         assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
 
+    @Test
+    void usernameIsUniqueIgnoringCaseButKeepsItsCase() {
+        rest.postForEntity("/api/auth/register",
+                Map.of("username", "NoraK", "email", "nora@example.com", "password", PASSWORD), String.class);
+
+        for (String variant : new String[] { "norak", "NORAK", "NoraK" }) {
+            var duplicate = post("/api/auth/register",
+                    Map.of("username", variant, "email", "second@example.com", "password", PASSWORD));
+            assertThat(duplicate.getStatusCode()).as(variant).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(duplicate.getBody()).as(variant)
+                    .containsEntry("code", "CONFLICT")
+                    .containsEntry("message", "Username already exists");
+        }
+
+        var login = post("/api/auth/login", Map.of("email", "nora@example.com", "password", PASSWORD));
+        assertThat(login.getBody()).containsEntry("username", "NoraK");
+    }
+
     /** A valid registration with one field replaced, or removed when the value is null. */
     private Map<String, Object> body(String field, String value) {
         Map<String, Object> body = new HashMap<>(
