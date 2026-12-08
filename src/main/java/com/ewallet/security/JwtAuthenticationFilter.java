@@ -29,6 +29,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         private final UserDetailsService userDetailsService;
         private final SecurityExceptionHandler securityExceptionHandler;
 
+        // These authenticate with the refresh cookie. A client whose access token has just expired may
+        // still attach it, and that must not stop it refreshing or logging out
+        @Override
+        protected boolean shouldNotFilter(HttpServletRequest request) {
+                String path = request.getServletPath();
+                return path.equals("/api/auth/refresh") || path.equals("/api/auth/logout");
+        }
+
         @Override
         protected void doFilterInternal(
                         HttpServletRequest request,

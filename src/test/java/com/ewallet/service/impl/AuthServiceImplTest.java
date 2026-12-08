@@ -17,13 +17,14 @@ import com.ewallet.repository.UserRepository;
 import com.ewallet.repository.WalletRepository;
 import com.ewallet.service.AuditLog;
 import com.ewallet.service.JwtService;
+import com.ewallet.service.RefreshTokens;
 
 class AuthServiceImplTest {
 
     private final UserRepository users = mock(UserRepository.class);
     private final AuthServiceImpl service = new AuthServiceImpl(users, mock(PasswordEncoder.class),
             mock(JwtService.class), mock(WalletRepository.class), TransactionOperations.withoutTransaction(),
-            mock(AuditLog.class));
+            mock(AuditLog.class), mock(RefreshTokens.class));
 
     @Test
     void duplicateInsertedByAConcurrentRequestIsAConflict() {

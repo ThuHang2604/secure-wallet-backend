@@ -42,6 +42,8 @@ public class SecurityConfig {
             throws Exception {
 
         http
+                // No CSRF token: only refresh and logout act on a cookie. It is SameSite=Strict, and the
+                // CORS filter below refuses browser requests from origins that are not allowed
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         // Lets errors keep their own status; a direct request to /error still needs a token
@@ -53,7 +55,9 @@ public class SecurityConfig {
                                 "/swagger-resources/**",
                                 "/webjars/**",
                                 "/api/auth/register",
-                                "/api/auth/login")
+                                "/api/auth/login",
+                                "/api/auth/refresh",
+                                "/api/auth/logout")
                         .permitAll()
                         .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
                         .anyRequest().authenticated())

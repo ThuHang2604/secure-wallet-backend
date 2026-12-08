@@ -43,9 +43,11 @@ public class SwaggerConfig {
             Secure Digital Wallet Backend API (simulated, no real money).
 
             ## Authentication
-            Call `POST /api/auth/login`, then send `Authorization: Bearer <token>`. Tokens expire \
-            (15 minutes by default) and there is no refresh token yet: on `UNAUTHENTICATED`, log in again. \
-            Do not send the header to register or login: an invalid or expired token is rejected there too.
+            Call `POST /api/auth/login`, then send `Authorization: Bearer <token>`. Access tokens expire \
+            (15 minutes by default). Login also sets a `refresh_token` cookie: on `UNAUTHENTICATED`, call \
+            `POST /api/auth/refresh` once, and log in again if that fails. A browser on another origin must \
+            send login, refresh and logout with `credentials: 'include'`. Do not send the header to register \
+            or login: an invalid or expired token is rejected there too.
 
             ## Errors
             Every error has the `ApiErrorResponse` body. Decide what to do and what to show from `code`, \

@@ -4,5 +4,8 @@ public enum AuditAction {
     REGISTER,
     LOGIN,
     TOP_UP,
-    TRANSFER
+    TRANSFER,
+    LOGOUT,
+    /** A used refresh token was presented again. */
+    REFRESH_REUSE
 }

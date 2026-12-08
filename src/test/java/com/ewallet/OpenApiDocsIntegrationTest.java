@@ -40,6 +40,8 @@ class OpenApiDocsIntegrationTest {
 
         assertStatuses(docs, "/paths/~1api~1auth~1register/post", "200", "400", "401", "409", "415", "500");
         assertStatuses(docs, "/paths/~1api~1auth~1login/post", "200", "400", "401", "415", "500");
+        assertStatuses(docs, "/paths/~1api~1auth~1refresh/post", "200", "401", "403", "500");
+        assertStatuses(docs, "/paths/~1api~1auth~1logout/post", "204", "403", "500");
         assertStatuses(docs, "/paths/~1api~1auth~1me/get", "200", "401", "500");
         assertStatuses(docs, "/paths/~1api~1admin~1dashboard/get", "200", "401", "403", "500");
         assertStatuses(docs, "/paths/~1api~1wallets/get", "200", "401", "500");
@@ -76,11 +78,13 @@ class OpenApiDocsIntegrationTest {
     }
 
     @Test
-    void onlyRegisterAndLoginArePublic() {
+    void onlyMeNeedsABearerTokenUnderAuth() {
         JsonNode docs = apiDocs();
 
         assertThat(docs.at("/paths/~1api~1auth~1register/post/security")).isEmpty();
         assertThat(docs.at("/paths/~1api~1auth~1login/post/security")).isEmpty();
+        assertThat(docs.at("/paths/~1api~1auth~1refresh/post/security")).isEmpty();
+        assertThat(docs.at("/paths/~1api~1auth~1logout/post/security")).isEmpty();
         assertThat(docs.at("/security/0/bearerAuth").isMissingNode()).isFalse();
         assertThat(docs.at("/paths/~1api~1auth~1me/get/security").isMissingNode()).isTrue();
     }
@@ -105,7 +109,7 @@ class OpenApiDocsIntegrationTest {
         JsonNode responses = docs.at(operation + "/responses");
         assertThat(responses.fieldNames()).as(operation).toIterable().containsExactlyInAnyOrder(statuses);
         for (String status : statuses) {
-            if (!status.equals("200")) {
+            if (!status.startsWith("2")) {
                 assertThat(responses.at("/" + status + "/content/application~1json/schema/$ref").asText())
                         .as(operation + " " + status)
                         .isEqualTo("#/components/schemas/ApiErrorResponse");
