@@ -103,9 +103,19 @@ public class AuthServiceImpl implements AuthService {
         }
 
         RefreshTokens.Issued refreshToken = transaction.execute(status -> {
+            // The password may have changed since it was checked above. That change revokes the
+            // sessions it finds, so one started after it with the old password would survive
+            User current = userRepository.lockById(user.getId()).orElseThrow();
+            if (!current.getPasswordHash().equals(user.getPasswordHash())) {
+                return null;
+            }
             auditLog.success(AuditAction.LOGIN, user.getId());
-            return refreshTokens.start(user);
+            return refreshTokens.start(current);
         });
+        if (refreshToken == null) {
+            auditLog.failure(AuditAction.LOGIN, user.getId());
+            throw new InvalidCredentialsException();
+        }
 
         return session(user, refreshToken);
     }
@@ -130,7 +140,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private Session session(User user, RefreshTokens.Issued refreshToken) {
-        String accessToken = jwtService.generateToken(user.getEmail());
+        String accessToken = jwtService.generateToken(user.getEmail(), refreshToken.sessionId());
         return new Session(new LoginResponse(accessToken, user.getUsername(), user.getEmail()), refreshToken);
     }
 

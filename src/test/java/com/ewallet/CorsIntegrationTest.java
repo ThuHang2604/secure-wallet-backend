@@ -39,7 +39,7 @@ class CorsIntegrationTest {
 
             assertThat(response.statusCode()).isEqualTo(200);
             assertThat(header(response, "Access-Control-Allow-Origin")).isEqualTo(origin);
-            assertThat(header(response, "Access-Control-Allow-Methods")).isEqualTo("GET,POST");
+            assertThat(header(response, "Access-Control-Allow-Methods")).isEqualTo("GET,POST,PATCH");
             assertThat(header(response, "Access-Control-Allow-Headers"))
                     .containsIgnoringCase("authorization")
                     .containsIgnoringCase("x-request-id");

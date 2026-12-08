@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.convert.ApplicationConversionService;
@@ -42,7 +43,7 @@ class JwtServiceStartupTest {
     void tokenLifetimeIsConfigurable() {
         runner.withPropertyValues("jwt.secret=" + "s".repeat(32), "jwt.access-token-ttl=2h").run(context -> {
             JwtService service = context.getBean(JwtService.class);
-            Instant expiry = service.extractExpiration(service.generateToken("a@example.com")).toInstant();
+            Instant expiry = service.extractExpiration(service.generateToken("a@example.com", UUID.randomUUID())).toInstant();
             assertThat(Duration.between(Instant.now(), expiry))
                     .isBetween(Duration.ofMinutes(119), Duration.ofHours(2));
         });

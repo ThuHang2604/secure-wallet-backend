@@ -6,6 +6,7 @@ import lombok.*;
 import java.time.Instant;
 
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
@@ -15,7 +16,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-
+// The application's role may update only a few columns (V9), so an UPDATE must name only those changed
+@DynamicUpdate
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -29,6 +31,10 @@ public class User {
 
     @Column(nullable = false)
     private String passwordHash;
+
+    // What the user likes to be called; null until they choose
+    @Column(length = 100)
+    private String displayName;
 
     @Builder.Default
     @Column(nullable = false)

@@ -13,9 +13,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 public class JwtService {
+
+    private static final String SESSION_CLAIM = "sid";
 
     // HS256 needs a key at least as long as its 256-bit output
     private static final int MIN_SECRET_BYTES = 32;
@@ -48,12 +51,13 @@ public class JwtService {
         this.accessTokenTtl = accessTokenTtl;
     }
 
-    public String generateToken(String email) {
+    public String generateToken(String email, UUID sessionId) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .issuer(issuer)
                 .audience().add(audience).and()
                 .subject(email)
+                .claim(SESSION_CLAIM, sessionId.toString())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
                 .signWith(signInKey, Jwts.SIG.HS256)
@@ -79,6 +83,12 @@ public class JwtService {
 
     public String extractUsername(String token) {
         return extractAllClaims(token).getSubject();
+    }
+
+    /** The login the token came from; null for a token issued before sessions were named. */
+    public UUID extractSessionId(String token) {
+        String sessionId = extractAllClaims(token).get(SESSION_CLAIM, String.class);
+        return sessionId == null ? null : UUID.fromString(sessionId);
     }
 
     public Date extractExpiration(String token) {

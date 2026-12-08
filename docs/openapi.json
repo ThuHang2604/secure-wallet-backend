@@ -64,6 +64,26 @@
           "timestamp"
         ]
       },
+      "ChangePasswordRequest" : {
+        "properties" : {
+          "currentPassword" : {
+            "maxLength" : 72,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "newPassword" : {
+            "description" : "Also limited to 72 bytes in UTF-8, and must differ from the current password",
+            "maxLength" : 72,
+            "minLength" : 8,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "currentPassword",
+          "newPassword"
+        ],
+        "type" : "object"
+      },
       "LoginRequest" : {
         "properties" : {
           "email" : {
@@ -99,6 +119,37 @@
         "required" : [
           "email",
           "token",
+          "username"
+        ],
+        "type" : "object"
+      },
+      "ProfileResponse" : {
+        "properties" : {
+          "displayName" : {
+            "description" : "null until the user chooses one",
+            "example" : "Nguyễn Thị Minh Khai",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [
+              "USER",
+              "ADMIN"
+            ],
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email",
+          "role",
           "username"
         ],
         "type" : "object"
@@ -343,6 +394,21 @@
         ],
         "type" : "object"
       },
+      "UpdateProfileRequest" : {
+        "properties" : {
+          "displayName" : {
+            "description" : "Any script. Surrounding spaces are removed; control and invisible characters are refused",
+            "example" : "Nguyễn Thị Minh Khai",
+            "maxLength" : 100,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "displayName"
+        ],
+        "type" : "object"
+      },
       "UserResponse" : {
         "properties" : {
           "email" : {
@@ -416,7 +482,7 @@
       "email" : "admin@ewallet.com",
       "name" : "E-Wallet Team"
     },
-    "description" : "Secure Digital Wallet Backend API (simulated, no real money).\n\n## Authentication\nCall `POST /api/auth/login`, then send `Authorization: Bearer <token>`. Access tokens expire (15 minutes by default). Login also sets a `refresh_token` cookie: on `UNAUTHENTICATED`, call `POST /api/auth/refresh` once, and log in again if that fails. A browser on another origin must send login, refresh and logout with `credentials: 'include'`. Do not send the header to register or login: an invalid or expired token is rejected there too.\n\n## Errors\nEvery error has the `ApiErrorResponse` body. Decide what to do and what to show from `code`, which is stable; `message` is English text that may change.\n\n| Status | Code | Meaning |\n|---|---|---|\n| 400 | `VALIDATION_ERROR` | A field is invalid; the message lists the problems |\n| 400 | `MALFORMED_REQUEST` | The body is missing or not valid JSON |\n| 400 | `BAD_REQUEST` | The request cannot be processed |\n| 401 | `INVALID_CREDENTIALS` | Login failed: wrong email or password, or the account is disabled |\n| 401 | `UNAUTHENTICATED` | The token is missing, invalid or expired, or the account is disabled |\n| 403 | `ACCESS_DENIED` | The account's role, or the browser origin, is not allowed to do this |\n| 404 | `NOT_FOUND` | No such resource |\n| 405 | `METHOD_NOT_ALLOWED` | The path does not support this HTTP method |\n| 406 | `NOT_ACCEPTABLE` | No response in the requested format |\n| 409 | `CONFLICT` | The username or email is already taken |\n| 415 | `UNSUPPORTED_MEDIA_TYPE` | Send the body as application/json |\n| 409 | `IDEMPOTENCY_CONFLICT` | The Idempotency-Key was already used for a different request |\n| 422 | `WALLET_LOCKED` | A wallet involved is locked |\n| 422 | `LIMIT_EXCEEDED` | The amount is over the limit for one transaction |\n| 422 | `DAILY_LIMIT_EXCEEDED` | The amount would pass the daily limit |\n| 422 | `INSUFFICIENT_FUNDS` | The balance is too low |\n| 422 | `RECIPIENT_NOT_FOUND` | No user can receive money under that username |\n| 422 | `SAME_WALLET` | The sender and the recipient are the same |\n| 422 | `CURRENCY_MISMATCH` | The wallets use different currencies |\n| 429 | `RATE_LIMITED` | Too many requests; wait the seconds in Retry-After |\n| 500 | `INTERNAL_ERROR` | Unexpected server error; quote the requestId when reporting it |\n\n## Request IDs\nEvery response has an `X-Request-Id` header, repeated as `requestId` in error bodies. A client may send its own (1-64 characters of `A-Z a-z 0-9 . _ -`), otherwise one is generated.\n",
+    "description" : "Secure Digital Wallet Backend API (simulated, no real money).\n\n## Authentication\nCall `POST /api/auth/login`, then send `Authorization: Bearer <token>`. Access tokens expire (15 minutes by default). Login also sets a `refresh_token` cookie: on `UNAUTHENTICATED`, call `POST /api/auth/refresh` once, and log in again if that fails. A browser on another origin must send login, refresh and logout with `credentials: 'include'`. Do not send the header to register or login: an invalid or expired token is rejected there too.\n\n## Errors\nEvery error has the `ApiErrorResponse` body. Decide what to do and what to show from `code`, which is stable; `message` is English text that may change.\n\n| Status | Code | Meaning |\n|---|---|---|\n| 400 | `VALIDATION_ERROR` | A field is invalid; the message lists the problems |\n| 400 | `MALFORMED_REQUEST` | The body is missing or not valid JSON |\n| 400 | `BAD_REQUEST` | The request cannot be processed |\n| 401 | `INVALID_CREDENTIALS` | Wrong email or password at login (or the account is disabled), or wrong current password |\n| 401 | `UNAUTHENTICATED` | The token is missing, invalid or expired, or the account is disabled |\n| 403 | `ACCESS_DENIED` | The account's role, or the browser origin, is not allowed to do this |\n| 404 | `NOT_FOUND` | No such resource |\n| 405 | `METHOD_NOT_ALLOWED` | The path does not support this HTTP method |\n| 406 | `NOT_ACCEPTABLE` | No response in the requested format |\n| 409 | `CONFLICT` | The username or email is already taken |\n| 415 | `UNSUPPORTED_MEDIA_TYPE` | Send the body as application/json |\n| 409 | `IDEMPOTENCY_CONFLICT` | The Idempotency-Key was already used for a different request |\n| 422 | `WALLET_LOCKED` | A wallet involved is locked |\n| 422 | `LIMIT_EXCEEDED` | The amount is over the limit for one transaction |\n| 422 | `DAILY_LIMIT_EXCEEDED` | The amount would pass the daily limit |\n| 422 | `INSUFFICIENT_FUNDS` | The balance is too low |\n| 422 | `RECIPIENT_NOT_FOUND` | No user can receive money under that username |\n| 422 | `SAME_WALLET` | The sender and the recipient are the same |\n| 422 | `CURRENCY_MISMATCH` | The wallets use different currencies |\n| 429 | `RATE_LIMITED` | Too many requests; wait the seconds in Retry-After |\n| 500 | `INTERNAL_ERROR` | Unexpected server error; quote the requestId when reporting it |\n\n## Request IDs\nEvery response has an `X-Request-Id` header, repeated as `requestId` in error bodies. A client may send its own (1-64 characters of `A-Z a-z 0-9 . _ -`), otherwise one is generated.\n",
     "title" : "E-Wallet API",
     "version" : "v1.0"
   },
@@ -524,7 +590,7 @@
                 }
               }
             },
-            "description" : "`INVALID_CREDENTIALS`: Login failed: wrong email or password, or the account is disabled\n\n`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+            "description" : "`INVALID_CREDENTIALS`: Wrong email or password at login (or the account is disabled), or wrong current password\n\n`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
           },
           "415" : {
             "content" : {
@@ -1111,6 +1177,198 @@
         "summary" : "Send money to another user",
         "tags" : [
           "transfer-controller"
+        ]
+      }
+    },
+    "/api/users/me" : {
+      "get" : {
+        "operationId" : "profile",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description" : "Profile"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "The caller's profile",
+        "tags" : [
+          "user-controller"
+        ]
+      },
+      "patch" : {
+        "description" : "Only displayName can be changed; other fields in the body are ignored.",
+        "operationId" : "updateProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description" : "The updated profile"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`MALFORMED_REQUEST`: The body is missing or not valid JSON"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNSUPPORTED_MEDIA_TYPE`: Send the body as application/json"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "Change the display name",
+        "tags" : [
+          "user-controller"
+        ]
+      }
+    },
+    "/api/users/me/password" : {
+      "patch" : {
+        "description" : "This session stays; every other session can no longer refresh, though access tokens it already has work until they expire. A wrong current password is INVALID_CREDENTIALS, which does not mean this session has ended.",
+        "operationId" : "changePassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Password changed"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`MALFORMED_REQUEST`: The body is missing or not valid JSON"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INVALID_CREDENTIALS`: Wrong email or password at login (or the account is disabled), or wrong current password\n\n`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNSUPPORTED_MEDIA_TYPE`: Send the body as application/json"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`RATE_LIMITED`: Too many requests; wait the seconds in Retry-After",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before trying again",
+                "schema" : { }
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "Change the password",
+        "tags" : [
+          "user-controller"
         ]
       }
     },

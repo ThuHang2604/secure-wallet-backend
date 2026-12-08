@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -34,7 +35,7 @@ public class RefreshTokens {
     private final Clock clock;
 
     /** The only time the token itself exists on the server. */
-    public record Issued(String token, Duration lifetime) {
+    public record Issued(String token, Duration lifetime, UUID sessionId) {
         @Override
         public String toString() {
             return "Issued[lifetime=" + lifetime + "]";
@@ -90,6 +91,13 @@ public class RefreshTokens {
                 });
     }
 
+    /** Ends the user's other sessions. With no current session given, ends all of them. */
+    public void revokeOthers(Long userId, UUID currentSession) {
+        // No family has a random ID made here, so nothing is spared
+        UUID keep = currentSession != null ? currentSession : UUID.randomUUID();
+        families.revokeAllExcept(userId, keep, clock.instant());
+    }
+
     private Optional<RefreshTokenFamily> lockFamily(String presented) {
         if (presented == null) {
             return Optional.empty();
@@ -106,7 +114,7 @@ public class RefreshTokens {
             expiresAt = family.getExpiresAt();
         }
         tokens.save(RefreshToken.of(family, hash(token), expiresAt));
-        return new Issued(token, Duration.between(now, expiresAt));
+        return new Issued(token, Duration.between(now, expiresAt), family.getPublicId());
     }
 
     // A fast hash is enough: the input is 256 random bits, so there is nothing to guess
