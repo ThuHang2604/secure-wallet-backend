@@ -44,6 +44,8 @@ class AuthIntegrationTest {
         ResponseEntity<Map<String, Object>> me = get("/api/auth/me", token);
         assertThat(me.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(me.getBody())
+                // No internal id
+                .containsOnlyKeys("username", "email", "role")
                 .containsEntry("email", "alice@example.com")
                 .containsEntry("role", "USER");
 

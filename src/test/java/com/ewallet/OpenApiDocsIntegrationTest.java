@@ -76,6 +76,12 @@ class OpenApiDocsIntegrationTest {
                 .asText()).isEqualTo("#/components/schemas/UserResponse");
     }
 
+    @Test
+    void currentUserResponseHasNoInternalId() {
+        assertThat(apiDocs().at("/components/schemas/UserResponse/properties").fieldNames()).toIterable()
+                .containsExactlyInAnyOrder("username", "email", "role");
+    }
+
     private void assertStatuses(JsonNode docs, String operation, String... statuses) {
         JsonNode responses = docs.at(operation + "/responses");
         assertThat(responses.fieldNames()).as(operation).toIterable().containsExactlyInAnyOrder(statuses);

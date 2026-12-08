@@ -92,7 +92,6 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new BadRequestException("User not found"));
 
         return new UserResponse(
-                user.getId(),
                 user.getUsername(),
                 user.getEmail(),
                 user.getRole());
