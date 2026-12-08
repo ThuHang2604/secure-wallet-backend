@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ewallet.config.MoneyLimits;
 import com.ewallet.dto.ErrorCode;
 import com.ewallet.dto.transaction.TransactionResponse;
+import com.ewallet.entity.AuditAction;
 import com.ewallet.entity.EntryDirection;
 import com.ewallet.entity.LedgerEntry;
 import com.ewallet.entity.Transaction;
@@ -22,6 +23,7 @@ import com.ewallet.exception.NotFoundException;
 import com.ewallet.repository.LedgerEntryRepository;
 import com.ewallet.repository.TransactionRepository;
 import com.ewallet.repository.WalletRepository;
+import com.ewallet.service.AuditLog;
 import com.ewallet.service.Idempotency;
 import com.ewallet.service.TopUpService;
 
@@ -36,6 +38,7 @@ public class TopUpServiceImpl implements TopUpService {
     private final Idempotency idempotency;
     private final MoneyLimits limits;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     @Override
     @Transactional
@@ -59,6 +62,7 @@ public class TopUpServiceImpl implements TopUpService {
         Transaction transaction = transactionRepository.save(Transaction.completed(TransactionType.TOP_UP, amount,
                 wallet.getCurrency(), wallet.getUser(), idempotencyKey, requestHash, null));
         ledgerEntryRepository.save(LedgerEntry.record(transaction, wallet, EntryDirection.CREDIT));
+        auditLog.success(AuditAction.TOP_UP, wallet.getUser().getId(), transaction.getReference());
         return TransactionResponse.of(transaction, wallet.getBalance());
     }
 

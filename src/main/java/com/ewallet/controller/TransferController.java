@@ -7,6 +7,8 @@ import com.ewallet.config.ApiErrors;
 import com.ewallet.dto.ErrorCode;
 import com.ewallet.dto.transaction.TransactionResponse;
 import com.ewallet.dto.transaction.TransferRequest;
+import com.ewallet.entity.AuditAction;
+import com.ewallet.service.AuditLog;
 import com.ewallet.service.Idempotency;
 import com.ewallet.service.TransferService;
 
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class TransferController {
     private final TransferService transferService;
+    private final AuditLog auditLog;
 
     @PostMapping
     @Operation(summary = "Send money to another user",
@@ -43,8 +46,9 @@ public class TransferController {
             @Parameter(required = true, description = "New for each transfer, the same when retrying one. A UUID works")
             @RequestHeader(name = Idempotency.HEADER, required = false) String idempotencyKey,
             @Valid @RequestBody TransferRequest request, Authentication authentication) {
-        return transferService.transfer(authentication.getName(), idempotencyKey,
-                UUID.fromString(request.fromWalletId()), request.toUsername(), new BigDecimal(request.amount()),
-                request.note());
+        return auditLog.recordingFailure(AuditAction.TRANSFER, authentication.getName(),
+                () -> transferService.transfer(authentication.getName(), idempotencyKey,
+                        UUID.fromString(request.fromWalletId()), request.toUsername(),
+                        new BigDecimal(request.amount()), request.note()));
     }
 }
