@@ -43,6 +43,7 @@ public class SecurityConfig {
                                 "/api/auth/register",
                                 "/api/auth/login")
                         .permitAll()
+                        .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(securityExceptionHandler)
