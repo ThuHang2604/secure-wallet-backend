@@ -14,6 +14,7 @@ import org.springframework.web.cors.DefaultCorsProcessor;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 
+import com.ewallet.service.Idempotency;
 import com.ewallet.web.RequestIdFilter;
 
 import jakarta.servlet.ServletException;
@@ -41,7 +42,8 @@ public final class ApiCors {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(origins); // none listed means no cross-origin access
         cors.setAllowedMethods(List.of("GET", "POST"));
-        cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, RequestIdFilter.HEADER));
+        cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, RequestIdFilter.HEADER,
+                Idempotency.HEADER));
         cors.setExposedHeaders(List.of(RequestIdFilter.HEADER));
         cors.setMaxAge(Duration.ofHours(1));
         // Credentials (cookies) stay off: the token travels in the Authorization header

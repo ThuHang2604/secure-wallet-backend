@@ -18,6 +18,14 @@
               "NOT_ACCEPTABLE",
               "CONFLICT",
               "UNSUPPORTED_MEDIA_TYPE",
+              "IDEMPOTENCY_CONFLICT",
+              "WALLET_LOCKED",
+              "LIMIT_EXCEEDED",
+              "DAILY_LIMIT_EXCEEDED",
+              "INSUFFICIENT_FUNDS",
+              "RECIPIENT_NOT_FOUND",
+              "SAME_WALLET",
+              "CURRENCY_MISMATCH",
               "INTERNAL_ERROR"
             ],
             "type" : "string"
@@ -122,6 +130,101 @@
         ],
         "type" : "object"
       },
+      "TopUpRequest" : {
+        "properties" : {
+          "amount" : {
+            "description" : "Whole number of dong. A JSON integer is accepted too",
+            "example" : "150000",
+            "pattern" : "^[1-9][0-9]{0,16}$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount"
+        ],
+        "type" : "object"
+      },
+      "TransactionResponse" : {
+        "properties" : {
+          "amount" : {
+            "description" : "Whole number of dong",
+            "example" : "150000",
+            "pattern" : "^[0-9]+$",
+            "type" : "string"
+          },
+          "balanceAfter" : {
+            "description" : "The caller's wallet balance right after this transaction",
+            "example" : "400000",
+            "pattern" : "^[0-9]+$",
+            "type" : "string"
+          },
+          "reference" : {
+            "description" : "Short code to quote to support",
+            "example" : "TX9F2C41D07A6B3E58",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [
+              "PENDING",
+              "COMPLETED",
+              "FAILED",
+              "REVERSED"
+            ],
+            "type" : "string"
+          },
+          "transactionId" : {
+            "description" : "Public identifier of the transaction",
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "balanceAfter",
+          "reference",
+          "status",
+          "transactionId"
+        ],
+        "type" : "object"
+      },
+      "TransferRequest" : {
+        "properties" : {
+          "amount" : {
+            "description" : "Whole number of dong. A JSON integer is accepted too",
+            "example" : "150000",
+            "pattern" : "^[1-9][0-9]{0,16}$",
+            "type" : "string"
+          },
+          "fromWalletId" : {
+            "description" : "One of the caller's wallets",
+            "format" : "uuid",
+            "pattern" : "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+            "type" : "string"
+          },
+          "note" : {
+            "description" : "Optional message kept with the transfer",
+            "example" : "Lunch",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "^\\P{Cc}*$",
+            "type" : "string"
+          },
+          "toUsername" : {
+            "description" : "The recipient's username, in any letter case",
+            "example" : "alice",
+            "maxLength" : 255,
+            "minLength" : 0,
+            "pattern" : "^\\P{Cc}*$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "fromWalletId",
+          "toUsername"
+        ],
+        "type" : "object"
+      },
       "UserResponse" : {
         "properties" : {
           "email" : {
@@ -195,7 +298,7 @@
       "email" : "admin@ewallet.com",
       "name" : "E-Wallet Team"
     },
-    "description" : "Secure Digital Wallet Backend API (simulated, no real money).\n\n## Authentication\nCall `POST /api/auth/login`, then send `Authorization: Bearer <token>`. Tokens expire (15 minutes by default) and there is no refresh token yet: on `UNAUTHENTICATED`, log in again. Do not send the header to register or login: an invalid or expired token is rejected there too.\n\n## Errors\nEvery error has the `ApiErrorResponse` body. Decide what to do and what to show from `code`, which is stable; `message` is English text that may change.\n\n| Status | Code | Meaning |\n|---|---|---|\n| 400 | `VALIDATION_ERROR` | A field is invalid; the message lists the problems |\n| 400 | `MALFORMED_REQUEST` | The body is missing or not valid JSON |\n| 400 | `BAD_REQUEST` | The request cannot be processed |\n| 401 | `INVALID_CREDENTIALS` | Login failed: wrong email or password, or the account is disabled |\n| 401 | `UNAUTHENTICATED` | The token is missing, invalid or expired, or the account is disabled |\n| 403 | `ACCESS_DENIED` | The account's role, or the browser origin, is not allowed to do this |\n| 404 | `NOT_FOUND` | No such resource |\n| 405 | `METHOD_NOT_ALLOWED` | The path does not support this HTTP method |\n| 406 | `NOT_ACCEPTABLE` | No response in the requested format |\n| 409 | `CONFLICT` | The username or email is already taken |\n| 415 | `UNSUPPORTED_MEDIA_TYPE` | Send the body as application/json |\n| 500 | `INTERNAL_ERROR` | Unexpected server error; quote the requestId when reporting it |\n\n## Request IDs\nEvery response has an `X-Request-Id` header, repeated as `requestId` in error bodies. A client may send its own (1-64 characters of `A-Z a-z 0-9 . _ -`), otherwise one is generated.\n",
+    "description" : "Secure Digital Wallet Backend API (simulated, no real money).\n\n## Authentication\nCall `POST /api/auth/login`, then send `Authorization: Bearer <token>`. Tokens expire (15 minutes by default) and there is no refresh token yet: on `UNAUTHENTICATED`, log in again. Do not send the header to register or login: an invalid or expired token is rejected there too.\n\n## Errors\nEvery error has the `ApiErrorResponse` body. Decide what to do and what to show from `code`, which is stable; `message` is English text that may change.\n\n| Status | Code | Meaning |\n|---|---|---|\n| 400 | `VALIDATION_ERROR` | A field is invalid; the message lists the problems |\n| 400 | `MALFORMED_REQUEST` | The body is missing or not valid JSON |\n| 400 | `BAD_REQUEST` | The request cannot be processed |\n| 401 | `INVALID_CREDENTIALS` | Login failed: wrong email or password, or the account is disabled |\n| 401 | `UNAUTHENTICATED` | The token is missing, invalid or expired, or the account is disabled |\n| 403 | `ACCESS_DENIED` | The account's role, or the browser origin, is not allowed to do this |\n| 404 | `NOT_FOUND` | No such resource |\n| 405 | `METHOD_NOT_ALLOWED` | The path does not support this HTTP method |\n| 406 | `NOT_ACCEPTABLE` | No response in the requested format |\n| 409 | `CONFLICT` | The username or email is already taken |\n| 415 | `UNSUPPORTED_MEDIA_TYPE` | Send the body as application/json |\n| 409 | `IDEMPOTENCY_CONFLICT` | The Idempotency-Key was already used for a different request |\n| 422 | `WALLET_LOCKED` | A wallet involved is locked |\n| 422 | `LIMIT_EXCEEDED` | The amount is over the limit for one transaction |\n| 422 | `DAILY_LIMIT_EXCEEDED` | The amount would pass the daily limit |\n| 422 | `INSUFFICIENT_FUNDS` | The balance is too low |\n| 422 | `RECIPIENT_NOT_FOUND` | No user can receive money under that username |\n| 422 | `SAME_WALLET` | The sender and the recipient are the same |\n| 422 | `CURRENCY_MISMATCH` | The wallets use different currencies |\n| 500 | `INTERNAL_ERROR` | Unexpected server error; quote the requestId when reporting it |\n\n## Request IDs\nEvery response has an `X-Request-Id` header, repeated as `requestId` in error bodies. A client may send its own (1-64 characters of `A-Z a-z 0-9 . _ -`), otherwise one is generated.\n",
     "title" : "E-Wallet API",
     "version" : "v1.0"
   },
@@ -447,6 +550,119 @@
         ]
       }
     },
+    "/api/transfers" : {
+      "post" : {
+        "description" : "Repeating a request with the same Idempotency-Key returns the first result without sending money again. A refused transfer changes nothing and does not use up the key.",
+        "operationId" : "transfer",
+        "parameters" : [
+          {
+            "description" : "New for each transfer, the same when retrying one. A UUID works",
+            "in" : "header",
+            "name" : "Idempotency-Key",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TransferRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            },
+            "description" : "Done, now or by an earlier request with this key"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`MALFORMED_REQUEST`: The body is missing or not valid JSON"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`NOT_FOUND`: No such resource"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`IDEMPOTENCY_CONFLICT`: The Idempotency-Key was already used for a different request"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNSUPPORTED_MEDIA_TYPE`: Send the body as application/json"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`RECIPIENT_NOT_FOUND`: No user can receive money under that username\n\n`SAME_WALLET`: The sender and the recipient are the same\n\n`WALLET_LOCKED`: A wallet involved is locked\n\n`CURRENCY_MISMATCH`: The wallets use different currencies\n\n`LIMIT_EXCEEDED`: The amount is over the limit for one transaction\n\n`INSUFFICIENT_FUNDS`: The balance is too low"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "Send money to another user",
+        "tags" : [
+          "transfer-controller"
+        ]
+      }
+    },
     "/api/wallets" : {
       "get" : {
         "description" : "Each user has one VND wallet, created at registration.",
@@ -560,6 +776,128 @@
           }
         },
         "summary" : "One of the logged-in user's wallets",
+        "tags" : [
+          "wallet-controller"
+        ]
+      }
+    },
+    "/api/wallets/{publicId}/top-ups" : {
+      "post" : {
+        "description" : "No real money is involved. Repeating a request with the same Idempotency-Key returns the first result without adding money again.",
+        "operationId" : "topUp",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "publicId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "New for each top-up, the same when retrying one. A UUID works",
+            "in" : "header",
+            "name" : "Idempotency-Key",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TopUpRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            },
+            "description" : "Done, now or by an earlier request with this key"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`MALFORMED_REQUEST`: The body is missing or not valid JSON\n\n`BAD_REQUEST`: The request cannot be processed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`NOT_FOUND`: No such resource"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`IDEMPOTENCY_CONFLICT`: The Idempotency-Key was already used for a different request"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNSUPPORTED_MEDIA_TYPE`: Send the body as application/json"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`WALLET_LOCKED`: A wallet involved is locked\n\n`LIMIT_EXCEEDED`: The amount is over the limit for one transaction\n\n`DAILY_LIMIT_EXCEEDED`: The amount would pass the daily limit"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "Add simulated money to one of the logged-in user's wallets",
         "tags" : [
           "wallet-controller"
         ]

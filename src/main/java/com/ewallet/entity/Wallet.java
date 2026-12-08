@@ -7,6 +7,9 @@ import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import com.ewallet.dto.ErrorCode;
+import com.ewallet.exception.ApiException;
+
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -61,5 +64,30 @@ public class Wallet {
         wallet.balance = BigDecimal.ZERO;
         wallet.status = WalletStatus.ACTIVE;
         return wallet;
+    }
+
+    /** Adds money. Call only on a wallet locked for update. */
+    public void credit(BigDecimal amount) {
+        requireMovable(amount);
+        balance = balance.add(amount);
+    }
+
+    /** Takes money out. Call only on a wallet locked for update. */
+    public void debit(BigDecimal amount) {
+        requireMovable(amount);
+        if (balance.compareTo(amount) < 0) {
+            throw new ApiException(ErrorCode.INSUFFICIENT_FUNDS, "The balance is too low");
+        }
+        balance = balance.subtract(amount);
+    }
+
+    private void requireMovable(BigDecimal amount) {
+        // Callers validate input first; reaching this with a bad amount is a bug
+        if (amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 0) {
+            throw new IllegalArgumentException("Amount must be a positive whole number");
+        }
+        if (status != WalletStatus.ACTIVE) {
+            throw new ApiException(ErrorCode.WALLET_LOCKED, "The wallet is locked");
+        }
     }
 }

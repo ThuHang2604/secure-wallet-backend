@@ -1,8 +1,8 @@
 package com.ewallet.dto.wallet;
 
-import java.math.RoundingMode;
 import java.util.UUID;
 
+import com.ewallet.dto.Amounts;
 import com.ewallet.entity.CurrencyCode;
 import com.ewallet.entity.Wallet;
 import com.ewallet.entity.WalletStatus;
@@ -18,8 +18,7 @@ public record WalletResponse(
         WalletStatus status) {
 
     public static WalletResponse from(Wallet wallet) {
-        // VND has no minor unit. A stored fraction is a bug: fail rather than round money
         return new WalletResponse(wallet.getPublicId(), wallet.getCurrency(),
-                wallet.getBalance().setScale(0, RoundingMode.UNNECESSARY).toPlainString(), wallet.getStatus());
+                Amounts.format(wallet.getBalance()), wallet.getStatus());
     }
 }

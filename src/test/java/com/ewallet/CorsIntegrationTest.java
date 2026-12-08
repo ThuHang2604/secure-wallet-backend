@@ -45,7 +45,7 @@ class CorsIntegrationTest {
                     .containsIgnoringCase("x-request-id");
             assertThat(header(response, "Access-Control-Allow-Credentials")).isNull();
         }
-        assertThat(preflight(ALLOWED, "POST", "content-type").statusCode()).isEqualTo(200);
+        assertThat(preflight(ALLOWED, "POST", "content-type,idempotency-key").statusCode()).isEqualTo(200);
     }
 
     @Test
