@@ -5,10 +5,14 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.firewall.HttpStatusRequestRejectedHandler;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.filter.CorsFilter;
 
@@ -16,6 +20,7 @@ import com.ewallet.security.ApiCors;
 import com.ewallet.security.JwtAuthenticationFilter;
 import com.ewallet.security.RateLimitFilter;
 import com.ewallet.security.RateLimiter;
+import com.ewallet.security.SecurityHeaders;
 import com.ewallet.security.SecurityExceptionHandler;
 
 import jakarta.servlet.DispatcherType;
@@ -40,10 +45,28 @@ public class SecurityConfig {
     }
 
     @Bean
+    public SecurityHeaders securityHeaders(Environment environment,
+            @Value("${springdoc.swagger-ui.enabled}") boolean swaggerUi) {
+        return new SecurityHeaders(environment.acceptsProfiles(Profiles.of("prod")), swaggerUi);
+    }
+
+    // The firewall refuses malformed URLs before the filter chain, so before its headers
+    @Bean
+    public RequestRejectedHandler requestRejectedHandler(SecurityHeaders securityHeaders) {
+        RequestRejectedHandler refuse = new HttpStatusRequestRejectedHandler();
+        return (request, response, rejected) -> {
+            securityHeaders.writeHeaders(request, response);
+            refuse.handle(request, response, rejected);
+        };
+    }
+
+    @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, RateLimiter rateLimiter,
-            RateLimitSettings rateLimits) throws Exception {
+            RateLimitSettings rateLimits, SecurityHeaders securityHeaders) throws Exception {
 
         http
+                // SecurityHeaders lists every header, so that there is one place to look
+                .headers(headers -> headers.defaultsDisabled().addHeaderWriter(securityHeaders))
                 // No CSRF token: only refresh and logout act on a cookie. It is SameSite=Strict, and the
                 // CORS filter below refuses browser requests from origins that are not allowed
                 .csrf(csrf -> csrf.disable())
@@ -59,7 +82,8 @@ public class SecurityConfig {
                                 "/api/auth/register",
                                 "/api/auth/login",
                                 "/api/auth/refresh",
-                                "/api/auth/logout")
+                                "/api/auth/logout",
+                                "/actuator/health")
                         .permitAll()
                         .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
                         .anyRequest().authenticated())
