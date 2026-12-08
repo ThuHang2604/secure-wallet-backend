@@ -25,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.testcontainers.containers.PostgreSQLContainer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -38,8 +39,13 @@ abstract class MoneyTestSupport {
     @Autowired
     protected TestRestTemplate rest;
 
-    @Autowired
+    /** Connected as the database owner, to set up and inspect what the application may not. */
     protected JdbcTemplate jdbc;
+
+    @Autowired
+    void connectAsOwner(PostgreSQLContainer<?> postgres) {
+        jdbc = TestcontainersConfig.ownerJdbc(postgres);
+    }
 
     protected record TestUser(String username, String token, String walletId) {
     }

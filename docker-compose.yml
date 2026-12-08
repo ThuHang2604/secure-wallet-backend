@@ -15,5 +15,31 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+    healthcheck:
+      # Over TCP: the temporary server used while a new volume is set up listens only on a socket
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "ewallet_db"]
+      interval: 2s
+      retries: 30
+
+  # Runs once on each "up" and exits: creates the application's role, on old volumes too
+  db-roles:
+    image: postgres:16
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    environment:
+      PGHOST: postgres
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: ewallet_db
+      POSTGRES_USER: postgres
+      APP_DB_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in .env}
+
+    volumes:
+      - ./docker/db:/scripts:ro
+
+    command: ["sh", "/scripts/create-app-role.sh"]
+
 volumes:
   postgres_data:

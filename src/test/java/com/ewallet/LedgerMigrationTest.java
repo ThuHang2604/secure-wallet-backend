@@ -18,7 +18,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class LedgerMigrationTest {
 
     @Container
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
+    private static final PostgreSQLContainer<?> POSTGRES = TestcontainersConfig.newPostgres();
 
     private JdbcTemplate jdbc;
 

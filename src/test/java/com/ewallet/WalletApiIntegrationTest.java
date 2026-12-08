@@ -16,7 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.testcontainers.containers.PostgreSQLContainer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -30,7 +30,7 @@ class WalletApiIntegrationTest {
     private TestRestTemplate rest;
 
     @Autowired
-    private JdbcTemplate jdbc;
+    private PostgreSQLContainer<?> postgres;
 
     @Test
     void newUserSeesExactlyOneEmptyWallet() {
@@ -58,7 +58,7 @@ class WalletApiIntegrationTest {
     void balanceIsAWholeNumberInPlainDigits() {
         String token = registerAndLogin("vera");
         // No API changes balances yet. The largest whole amount the column holds
-        jdbc.update("UPDATE wallets SET balance = 99999999999999999, status = 'LOCKED' "
+        TestcontainersConfig.ownerJdbc(postgres).update("UPDATE wallets SET balance = 99999999999999999, status = 'LOCKED' "
                 + "WHERE user_id = (SELECT id FROM users WHERE username = 'vera')");
 
         JsonNode wallet = get("/api/wallets", token).getBody().get(0);
