@@ -54,7 +54,7 @@ class CorsIntegrationTest {
 
         assertThat(response.statusCode()).isEqualTo(401);
         assertThat(header(response, "Access-Control-Allow-Origin")).isEqualTo(ALLOWED);
-        assertThat(header(response, "Access-Control-Expose-Headers")).isEqualTo("X-Request-Id");
+        assertThat(header(response, "Access-Control-Expose-Headers")).isEqualTo("X-Request-Id, Retry-After");
         assertThat(header(response, "X-Request-Id")).isNotBlank();
     }
 

@@ -27,6 +27,7 @@ public enum ErrorCode {
     RECIPIENT_NOT_FOUND(HttpStatus.UNPROCESSABLE_ENTITY, "No user can receive money under that username"),
     SAME_WALLET(HttpStatus.UNPROCESSABLE_ENTITY, "The sender and the recipient are the same"),
     CURRENCY_MISMATCH(HttpStatus.UNPROCESSABLE_ENTITY, "The wallets use different currencies"),
+    RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests; wait the seconds in Retry-After"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error; quote the requestId when reporting it");
 
     private final HttpStatus status;

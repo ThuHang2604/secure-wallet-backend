@@ -1,11 +1,14 @@
 package com.ewallet.controller;
 
 import com.ewallet.config.ApiErrors;
+import com.ewallet.config.RateLimitSettings;
 import com.ewallet.dto.ErrorCode;
 import com.ewallet.dto.auth.RegisterRequest;
 import com.ewallet.dto.auth.UserResponse;
 import com.ewallet.dto.auth.LoginRequest;
 import com.ewallet.dto.auth.LoginResponse;
+import com.ewallet.exception.RateLimitedException;
+import com.ewallet.security.RateLimiter;
 import com.ewallet.security.RefreshCookie;
 import com.ewallet.service.AuthService;
 
@@ -16,6 +19,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -30,6 +34,8 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
     private final AuthService authService;
     private final RefreshCookie refreshCookie;
+    private final RateLimiter rateLimiter;
+    private final RateLimitSettings rateLimits;
 
     private static final String SETS_COOKIE =
             "The refresh token: HttpOnly, SameSite=Strict, Path=/api/auth, Secure unless configured off";
@@ -40,7 +46,7 @@ public class AuthController {
     @ApiResponse(responseCode = "200", description = "Account created",
             content = @Content(mediaType = "text/plain", schema = @Schema(type = "string")))
     @ApiErrors({ ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.UNAUTHENTICATED,
-            ErrorCode.CONFLICT, ErrorCode.UNSUPPORTED_MEDIA_TYPE })
+            ErrorCode.CONFLICT, ErrorCode.UNSUPPORTED_MEDIA_TYPE, ErrorCode.RATE_LIMITED })
     public ResponseEntity<String> register(@Valid @RequestBody RegisterRequest request) {
         authService.register(request);
         return ResponseEntity.ok("User registered successfully");
@@ -54,8 +60,15 @@ public class AuthController {
                     schema = @Schema(type = "string")),
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = LoginResponse.class)))
     @ApiErrors({ ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.INVALID_CREDENTIALS,
-            ErrorCode.UNAUTHENTICATED, ErrorCode.UNSUPPORTED_MEDIA_TYPE })
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+            ErrorCode.UNAUTHENTICATED, ErrorCode.UNSUPPORTED_MEDIA_TYPE, ErrorCode.RATE_LIMITED })
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
+        // The email is already normalized, so another spelling of it is not another bucket
+        rateLimiter.tryAcquire("login " + RateLimiter.clientOf(httpRequest) + " " + request.getEmail(),
+                rateLimits.loginPerAccount())
+                .ifPresent(wait -> {
+                    throw new RateLimitedException(wait);
+                });
         return withRefreshCookie(authService.login(request));
     }
 
@@ -68,7 +81,7 @@ public class AuthController {
             headers = @Header(name = HttpHeaders.SET_COOKIE, description = SETS_COOKIE,
                     schema = @Schema(type = "string")),
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = LoginResponse.class)))
-    @ApiErrors({ ErrorCode.UNAUTHENTICATED, ErrorCode.ACCESS_DENIED })
+    @ApiErrors({ ErrorCode.UNAUTHENTICATED, ErrorCode.ACCESS_DENIED, ErrorCode.RATE_LIMITED })
     public ResponseEntity<LoginResponse> refresh(
             @Parameter(hidden = true) @CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {
         return withRefreshCookie(authService.refresh(refreshToken));

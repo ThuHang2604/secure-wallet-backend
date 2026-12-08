@@ -59,7 +59,7 @@ public final class ApiCors {
         cors.setAllowedMethods(List.of("GET", "POST"));
         cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, RequestIdFilter.HEADER,
                 Idempotency.HEADER));
-        cors.setExposedHeaders(List.of(RequestIdFilter.HEADER));
+        cors.setExposedHeaders(List.of(RequestIdFilter.HEADER, HttpHeaders.RETRY_AFTER));
         cors.setMaxAge(Duration.ofHours(1));
         return cors;
     }
