@@ -40,6 +40,20 @@ class OpenApiDocsIntegrationTest {
         assertStatuses(docs, "/paths/~1api~1auth~1login/post", "200", "400", "401", "415", "500");
         assertStatuses(docs, "/paths/~1api~1auth~1me/get", "200", "401", "500");
         assertStatuses(docs, "/paths/~1api~1admin~1dashboard/get", "200", "401", "403", "500");
+        assertStatuses(docs, "/paths/~1api~1wallets/get", "200", "401", "500");
+        assertStatuses(docs, "/paths/~1api~1wallets~1{publicId}/get", "200", "400", "401", "404", "500");
+    }
+
+    @Test
+    void walletResponseExposesOnlyItsOwnFields() {
+        JsonNode docs = apiDocs();
+
+        assertThat(docs.at("/paths/~1api~1wallets/get/responses/200/content/application~1json/schema/items/$ref")
+                .asText()).isEqualTo("#/components/schemas/WalletResponse");
+        assertThat(docs.at("/components/schemas/WalletResponse/properties").fieldNames()).toIterable()
+                .containsExactlyInAnyOrder("id", "currency", "balance", "status");
+        assertThat(docs.at("/components/schemas/WalletResponse/properties/balance/type").asText())
+                .isEqualTo("string");
     }
 
     @Test
