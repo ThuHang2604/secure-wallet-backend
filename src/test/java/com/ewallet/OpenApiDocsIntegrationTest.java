@@ -29,7 +29,8 @@ class OpenApiDocsIntegrationTest {
         assertThat(schema.at("/properties/code/enum")).extracting(JsonNode::asText).containsExactlyInAnyOrder(
                 "VALIDATION_ERROR", "MALFORMED_REQUEST", "BAD_REQUEST", "INVALID_CREDENTIALS", "UNAUTHENTICATED",
                 "ACCESS_DENIED", "NOT_FOUND", "METHOD_NOT_ALLOWED", "NOT_ACCEPTABLE", "CONFLICT",
-                "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR");
+                "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR", "IDEMPOTENCY_CONFLICT", "WALLET_LOCKED",
+                "LIMIT_EXCEEDED", "DAILY_LIMIT_EXCEEDED");
     }
 
     @Test
@@ -42,6 +43,8 @@ class OpenApiDocsIntegrationTest {
         assertStatuses(docs, "/paths/~1api~1admin~1dashboard/get", "200", "401", "403", "500");
         assertStatuses(docs, "/paths/~1api~1wallets/get", "200", "401", "500");
         assertStatuses(docs, "/paths/~1api~1wallets~1{publicId}/get", "200", "400", "401", "404", "500");
+        assertStatuses(docs, "/paths/~1api~1wallets~1{publicId}~1top-ups/post",
+                "200", "400", "401", "404", "409", "415", "422", "500");
     }
 
     @Test
@@ -54,6 +57,17 @@ class OpenApiDocsIntegrationTest {
                 .containsExactlyInAnyOrder("id", "currency", "balance", "status");
         assertThat(docs.at("/components/schemas/WalletResponse/properties/balance/type").asText())
                 .isEqualTo("string");
+    }
+
+    @Test
+    void topUpRequiresTheIdempotencyKeyAndTakesTheAmountAsAString() {
+        JsonNode docs = apiDocs();
+
+        JsonNode parameters = docs.at("/paths/~1api~1wallets~1{publicId}~1top-ups/post/parameters");
+        assertThat(parameters).filteredOn(p -> p.get("name").asText().equals("Idempotency-Key"))
+                .singleElement()
+                .satisfies(p -> assertThat(p.get("required").asBoolean()).isTrue());
+        assertThat(docs.at("/components/schemas/TopUpRequest/properties/amount/type").asText()).isEqualTo("string");
     }
 
     @Test

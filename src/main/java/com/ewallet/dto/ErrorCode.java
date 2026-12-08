@@ -19,6 +19,10 @@ public enum ErrorCode {
     NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "No response in the requested format"),
     CONFLICT(HttpStatus.CONFLICT, "The username or email is already taken"),
     UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Send the body as application/json"),
+    IDEMPOTENCY_CONFLICT(HttpStatus.CONFLICT, "The Idempotency-Key was already used for a different request"),
+    WALLET_LOCKED(HttpStatus.UNPROCESSABLE_ENTITY, "A wallet involved is locked"),
+    LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "The amount is over the limit for one transaction"),
+    DAILY_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "The amount would pass the daily limit"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error; quote the requestId when reporting it");
 
     private final HttpStatus status;

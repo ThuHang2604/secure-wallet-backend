@@ -26,6 +26,11 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 /** The base class covers Spring MVC's own errors (404, 405, 415...). */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<Object> handleApiException(ApiException ex, HttpServletRequest request) {
+        return error(ex.getCode(), ex.getMessage(), request);
+    }
+
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<Object> handleBadRequestException(BadRequestException ex, HttpServletRequest request) {
         return error(ErrorCode.BAD_REQUEST, ex.getMessage(), request);
