@@ -34,4 +34,9 @@ public class RegisterRequest {
     public boolean isPasswordWithinByteLimit() {
         return password == null || password.getBytes(StandardCharsets.UTF_8).length <= 72;
     }
+
+    // Runs during deserialization, so validation sees the normalized value
+    public void setEmail(String email) {
+        this.email = Emails.normalize(email);
+    }
 }
