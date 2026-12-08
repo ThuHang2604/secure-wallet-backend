@@ -6,9 +6,11 @@ import com.ewallet.dto.auth.RegisterRequest;
 import com.ewallet.service.AuthService;
 import com.ewallet.service.JwtService;
 import com.ewallet.exception.BadRequestException;
+import com.ewallet.exception.ConflictException;
 import com.ewallet.entity.User;
 import com.ewallet.dto.auth.UserResponse;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.ewallet.repository.UserRepository;
@@ -25,13 +27,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void register(RegisterRequest request) {
-        if (userRepository.existsByUsername(request.getUsername())) {
-            throw new BadRequestException("Username already exists");
-        }
-
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new BadRequestException("Email already in use");
-        }
+        rejectDuplicates(request);
 
         User user = User.builder()
                 .username(request.getUsername())
@@ -40,7 +36,23 @@ public class AuthServiceImpl implements AuthService {
                         passwordEncoder.encode(request.getPassword()))
                 .build();
 
-        userRepository.save(user);
+        try {
+            userRepository.save(user);
+        } catch (DataIntegrityViolationException e) {
+            // A concurrent registration can pass the check above and then hit the unique constraint
+            rejectDuplicates(request);
+            throw e;
+        }
+    }
+
+    private void rejectDuplicates(RegisterRequest request) {
+        if (userRepository.existsByUsername(request.getUsername())) {
+            throw new ConflictException("Username already exists");
+        }
+
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new ConflictException("Email already in use");
+        }
     }
 
     @Override

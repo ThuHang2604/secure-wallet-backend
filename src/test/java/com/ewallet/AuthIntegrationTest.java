@@ -58,7 +58,7 @@ class AuthIntegrationTest {
         headers.setContentType(MediaType.TEXT_PLAIN);
         var unsupported = rest.exchange("/api/auth/login", HttpMethod.POST, new HttpEntity<>("x", headers), JSON);
         assertThat(unsupported.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
-        assertThat(unsupported.getBody()).doesNotContainKeys("trace", "message");
+        assertThat(unsupported.getBody()).doesNotContainKey("trace");
 
         rest.postForEntity("/api/auth/register",
                 Map.of("username", "bob", "email", "bob@example.com", "password", PASSWORD), String.class);

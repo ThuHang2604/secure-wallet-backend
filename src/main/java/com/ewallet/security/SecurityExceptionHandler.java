@@ -4,6 +4,7 @@ import com.ewallet.dto.ApiErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -31,11 +32,11 @@ public class SecurityExceptionHandler
     ) throws IOException {
 
         writeError(
+                request,
                 response,
-                HttpServletResponse.SC_UNAUTHORIZED,
+                HttpStatus.UNAUTHORIZED,
                 "UNAUTHENTICATED",
-                "Bạn cần đăng nhập hoặc cung cấp JWT hợp lệ",
-                request.getRequestURI()
+                "Bạn cần đăng nhập hoặc cung cấp JWT hợp lệ"
         );
     }
 
@@ -47,32 +48,27 @@ public class SecurityExceptionHandler
     ) throws IOException {
 
         writeError(
+                request,
                 response,
-                HttpServletResponse.SC_FORBIDDEN,
+                HttpStatus.FORBIDDEN,
                 "ACCESS_DENIED",
-                "Bạn không có quyền truy cập tài nguyên này",
-                request.getRequestURI()
+                "Bạn không có quyền truy cập tài nguyên này"
         );
     }
 
     private void writeError(
+            HttpServletRequest request,
             HttpServletResponse response,
-            int status,
+            HttpStatus status,
             String code,
-            String message,
-            String path
+            String message
     ) throws IOException {
 
-        response.setStatus(status);
+        response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
 
-        ApiErrorResponse error = new ApiErrorResponse(
-                status,
-                code,
-                message,
-                path
-        );
+        ApiErrorResponse error = ApiErrorResponse.of(status, code, message, request);
 
         objectMapper.writeValue(response.getWriter(), error);
     }
