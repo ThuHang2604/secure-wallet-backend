@@ -99,6 +99,15 @@
 
 	<build>
 		<plugins>
+			<!-- Tests skip main(), which sets UTC. Without it the JDBC driver sends the OS zone,
+			     and postgres:16 rejects legacy names such as Asia/Saigon -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<argLine>-Duser.timezone=UTC</argLine>
+				</configuration>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>

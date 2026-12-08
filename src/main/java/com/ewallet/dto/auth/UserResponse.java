@@ -1,5 +1,7 @@
 package com.ewallet.dto.auth;
 
+import com.ewallet.entity.Role;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -10,4 +12,5 @@ public class UserResponse {
     private Long id;
     private String username;
     private String email;
+    private Role role;
 }

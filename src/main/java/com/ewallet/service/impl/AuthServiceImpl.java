@@ -46,10 +46,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public LoginResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new BadRequestException("Invalid email or password"));
+                .orElseThrow(() -> new BadRequestException("Invalid credentials"));
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new BadRequestException("Invalid email or password");
+        // Same message for both cases so the response does not reveal that an account is disabled
+        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())
+                || !Boolean.TRUE.equals(user.getIsActive())) {
+            throw new BadRequestException("Invalid credentials");
         }
 
         String token = jwtService.generateToken(user.getEmail());
@@ -67,6 +69,8 @@ public class AuthServiceImpl implements AuthService {
         return new UserResponse(
                 user.getId(),
                 user.getUsername(),
-                user.getEmail());
+                user.getEmail(),
+                user.getRole());
+                
     }
 }

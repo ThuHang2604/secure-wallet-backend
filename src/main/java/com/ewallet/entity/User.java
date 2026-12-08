@@ -34,11 +34,17 @@ public class User {
     @Column(nullable = false)
     private Boolean isActive = true;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private Role role = Role.USER;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
-    
+
     @UpdateTimestamp
     @Column(nullable = false)
     private Instant updatedAt;
+
 }

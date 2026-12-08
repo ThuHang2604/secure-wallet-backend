@@ -6,22 +6,28 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import java.io.IOException;
 import io.jsonwebtoken.JwtException;
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         private final JwtService jwtService;
         private final UserDetailsService userDetailsService;
+        private final SecurityExceptionHandler securityExceptionHandler;
 
         @Override
         protected void doFilterInternal(
@@ -30,7 +36,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         FilterChain filterChain) throws ServletException, IOException {
 
                 String authHeader = request.getHeader("Authorization");
-                System.out.println("AUTH HEADER = " + authHeader);
 
                 if (authHeader == null || !authHeader.startsWith("Bearer ")) {
                         filterChain.doFilter(request, response);
@@ -44,8 +49,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                         UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
-                        System.out.println("EMAIL FROM TOKEN = " + email);
-                        System.out.println("USER FOUND = " + userDetails.getUsername());
+                        if (!userDetails.isEnabled()) {
+                                securityExceptionHandler.commence(request, response, new DisabledException("User is disabled"));
+                                return;
+                        }
 
                         if (jwtService.validateToken(jwt, userDetails.getUsername())) {
 
@@ -56,18 +63,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                                 SecurityContextHolder.getContext()
                                                 .setAuthentication(authentication);
-
-                                System.out.println("AUTHENTICATED = "
-                                                + SecurityContextHolder.getContext()
-                                                                .getAuthentication()
-                                                                .isAuthenticated());
                         }
 
-                } catch (JwtException e) {
-
-                        System.out.println("INVALID JWT = " + e.getMessage());
-
-                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                } catch (JwtException | UsernameNotFoundException e) {
+                        // Log the exception type only, never the token or header
+                        log.debug("Rejected JWT: {}", e.getClass().getSimpleName());
+                        securityExceptionHandler.commence(request, response, new InsufficientAuthenticationException("Invalid JWT token", e));
                         return;
                 }
 
