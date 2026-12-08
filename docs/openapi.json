@@ -144,6 +144,123 @@
         ],
         "type" : "object"
       },
+      "TransactionItem" : {
+        "properties" : {
+          "amount" : {
+            "description" : "Whole number of dong, never negative",
+            "example" : "150000",
+            "pattern" : "^[0-9]+$",
+            "type" : "string"
+          },
+          "balanceAfter" : {
+            "description" : "The caller's wallet balance right after this transaction",
+            "example" : "400000",
+            "pattern" : "^[0-9]+$",
+            "type" : "string"
+          },
+          "counterpartyUsername" : {
+            "description" : "The other user in a transfer; null for a top-up",
+            "example" : "alice",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "direction" : {
+            "description" : "IN for money received or topped up, OUT for money sent",
+            "enum" : [
+              "IN",
+              "OUT"
+            ],
+            "type" : "string"
+          },
+          "id" : {
+            "description" : "Public identifier of the transaction",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "note" : {
+            "description" : "The sender's message; null if there is none",
+            "example" : "Lunch",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reference" : {
+            "description" : "Short code to quote to support",
+            "example" : "TX9F2C41D07A6B3E58",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [
+              "PENDING",
+              "COMPLETED",
+              "FAILED",
+              "REVERSED"
+            ],
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [
+              "TOP_UP",
+              "TRANSFER"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "balanceAfter",
+          "createdAt",
+          "direction",
+          "id",
+          "reference",
+          "status",
+          "type"
+        ],
+        "type" : "object"
+      },
+      "TransactionPage" : {
+        "properties" : {
+          "items" : {
+            "description" : "Newest first",
+            "items" : {
+              "$ref" : "#/components/schemas/TransactionItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "description" : "Starts at 0",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "TransactionResponse" : {
         "properties" : {
           "amount" : {
@@ -547,6 +664,168 @@
         "summary" : "Create an account",
         "tags" : [
           "auth-controller"
+        ]
+      }
+    },
+    "/api/transactions" : {
+      "get" : {
+        "description" : "Top-ups, money sent and money received, newest first.",
+        "operationId" : "list",
+        "parameters" : [
+          {
+            "description" : "Only this type",
+            "in" : "query",
+            "name" : "type",
+            "required" : false,
+            "schema" : {
+              "enum" : [
+                "TOP_UP",
+                "TRANSFER"
+              ],
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Starts at 0",
+            "in" : "query",
+            "name" : "page",
+            "required" : false,
+            "schema" : {
+              "default" : 0,
+              "minimum" : 0,
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "size",
+            "required" : false,
+            "schema" : {
+              "default" : 20,
+              "maximum" : 50,
+              "minimum" : 1,
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionPage"
+                }
+              }
+            },
+            "description" : "One page"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`BAD_REQUEST`: The request cannot be processed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "The logged-in user's transactions",
+        "tags" : [
+          "transaction-controller"
+        ]
+      }
+    },
+    "/api/transactions/{id}" : {
+      "get" : {
+        "description" : "A transaction the user is not part of is reported as not found.",
+        "operationId" : "get",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionItem"
+                }
+              }
+            },
+            "description" : "Transaction"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`BAD_REQUEST`: The request cannot be processed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`NOT_FOUND`: No such resource"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "One of the logged-in user's transactions",
+        "tags" : [
+          "transaction-controller"
         ]
       }
     },

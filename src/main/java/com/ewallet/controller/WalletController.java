@@ -9,6 +9,8 @@ import com.ewallet.dto.ErrorCode;
 import com.ewallet.dto.transaction.TopUpRequest;
 import com.ewallet.dto.transaction.TransactionResponse;
 import com.ewallet.dto.wallet.WalletResponse;
+import com.ewallet.entity.AuditAction;
+import com.ewallet.service.AuditLog;
 import com.ewallet.service.Idempotency;
 import com.ewallet.service.TopUpService;
 import com.ewallet.service.WalletService;
@@ -31,6 +33,7 @@ import org.springframework.web.bind.annotation.*;
 public class WalletController {
     private final WalletService walletService;
     private final TopUpService topUpService;
+    private final AuditLog auditLog;
 
     @GetMapping
     @Operation(summary = "The logged-in user's wallets",
@@ -68,7 +71,8 @@ public class WalletController {
             @Parameter(required = true, description = "New for each top-up, the same when retrying one. A UUID works")
             @RequestHeader(name = Idempotency.HEADER, required = false) String idempotencyKey,
             @Valid @RequestBody TopUpRequest request, Authentication authentication) {
-        return topUpService.topUp(publicId, authentication.getName(), idempotencyKey,
-                new BigDecimal(request.amount()));
+        return auditLog.recordingFailure(AuditAction.TOP_UP, authentication.getName(),
+                () -> topUpService.topUp(publicId, authentication.getName(), idempotencyKey,
+                        new BigDecimal(request.amount())));
     }
 }

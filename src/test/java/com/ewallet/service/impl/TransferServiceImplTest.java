@@ -34,6 +34,7 @@ import com.ewallet.exception.NotFoundException;
 import com.ewallet.repository.LedgerEntryRepository;
 import com.ewallet.repository.TransactionRepository;
 import com.ewallet.repository.WalletRepository;
+import com.ewallet.service.AuditLog;
 import com.ewallet.service.Idempotency;
 
 class TransferServiceImplTest {
@@ -44,7 +45,7 @@ class TransferServiceImplTest {
     private final TransactionRepository transactions = mock(TransactionRepository.class);
     private final LedgerEntryRepository ledger = mock(LedgerEntryRepository.class);
     private final TransferServiceImpl service = new TransferServiceImpl(wallets, transactions, ledger,
-            new Idempotency(transactions, ledger), new MoneyLimits(1, 1, MAX, ZoneId.of("UTC")));
+            new Idempotency(transactions, ledger), new MoneyLimits(1, 1, MAX, ZoneId.of("UTC")), mock(AuditLog.class));
 
     private final UUID fromPublicId = UUID.randomUUID();
     // The sender has the higher id, so that locking in id order differs from sender first

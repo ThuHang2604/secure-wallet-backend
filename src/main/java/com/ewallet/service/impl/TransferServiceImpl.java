@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ewallet.config.MoneyLimits;
 import com.ewallet.dto.ErrorCode;
 import com.ewallet.dto.transaction.TransactionResponse;
+import com.ewallet.entity.AuditAction;
 import com.ewallet.entity.EntryDirection;
 import com.ewallet.entity.LedgerEntry;
 import com.ewallet.entity.Transaction;
@@ -26,6 +27,7 @@ import com.ewallet.exception.NotFoundException;
 import com.ewallet.repository.LedgerEntryRepository;
 import com.ewallet.repository.TransactionRepository;
 import com.ewallet.repository.WalletRepository;
+import com.ewallet.service.AuditLog;
 import com.ewallet.service.Idempotency;
 import com.ewallet.service.TransferService;
 
@@ -39,6 +41,7 @@ public class TransferServiceImpl implements TransferService {
     private final LedgerEntryRepository ledgerEntryRepository;
     private final Idempotency idempotency;
     private final MoneyLimits limits;
+    private final AuditLog auditLog;
 
     @Override
     @Transactional
@@ -80,6 +83,7 @@ public class TransferServiceImpl implements TransferService {
                 from.getCurrency(), from.getUser(), idempotencyKey, requestHash, note));
         ledgerEntryRepository.save(LedgerEntry.record(transaction, from, EntryDirection.DEBIT));
         ledgerEntryRepository.save(LedgerEntry.record(transaction, to, EntryDirection.CREDIT));
+        auditLog.success(AuditAction.TRANSFER, from.getUser().getId(), transaction.getReference());
         return TransactionResponse.of(transaction, from.getBalance());
     }
 

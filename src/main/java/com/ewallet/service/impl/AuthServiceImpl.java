@@ -3,11 +3,13 @@ package com.ewallet.service.impl;
 import com.ewallet.dto.auth.LoginRequest;
 import com.ewallet.dto.auth.LoginResponse;
 import com.ewallet.dto.auth.RegisterRequest;
+import com.ewallet.service.AuditLog;
 import com.ewallet.service.AuthService;
 import com.ewallet.service.JwtService;
 import com.ewallet.exception.BadRequestException;
 import com.ewallet.exception.ConflictException;
 import com.ewallet.exception.InvalidCredentialsException;
+import com.ewallet.entity.AuditAction;
 import com.ewallet.entity.User;
 import com.ewallet.entity.Wallet;
 import com.ewallet.dto.auth.UserResponse;
@@ -33,8 +35,19 @@ public class AuthServiceImpl implements AuthService {
 
     private final TransactionOperations transaction;
 
+    private final AuditLog auditLog;
+
     @Override
     public void register(RegisterRequest request) {
+        try {
+            createAccount(request);
+        } catch (RuntimeException e) {
+            auditLog.failure(AuditAction.REGISTER, null);
+            throw e;
+        }
+    }
+
+    private void createAccount(RegisterRequest request) {
         rejectDuplicates(request);
 
         User user = User.builder()
@@ -50,6 +63,7 @@ public class AuthServiceImpl implements AuthService {
             transaction.executeWithoutResult(status -> {
                 userRepository.save(user);
                 walletRepository.save(Wallet.openFor(user));
+                auditLog.success(AuditAction.REGISTER, user.getId());
             });
         } catch (DataIntegrityViolationException e) {
             // A concurrent registration can pass the check above and then hit the unique constraint
@@ -70,16 +84,21 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(InvalidCredentialsException::new);
+        User user = userRepository.findByEmail(request.getEmail()).orElse(null);
+        if (user == null) {
+            auditLog.failure(AuditAction.LOGIN, null);
+            throw new InvalidCredentialsException();
+        }
 
         // Same message for both cases so the response does not reveal that an account is disabled
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())
                 || !Boolean.TRUE.equals(user.getIsActive())) {
+            auditLog.failure(AuditAction.LOGIN, user.getId());
             throw new InvalidCredentialsException();
         }
 
         String token = jwtService.generateToken(user.getEmail());
+        auditLog.success(AuditAction.LOGIN, user.getId());
 
         return new LoginResponse(token, user.getUsername(), user.getEmail());
 

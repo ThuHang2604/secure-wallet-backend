@@ -76,6 +76,10 @@ abstract class MoneyTestSupport {
         return rest.exchange(path, HttpMethod.POST, new HttpEntity<>(json, headers), JsonNode.class);
     }
 
+    protected ResponseEntity<JsonNode> get(String path, String token) {
+        return rest.exchange(path, HttpMethod.GET, new HttpEntity<>(auth(token)), JsonNode.class);
+    }
+
     protected ResponseEntity<JsonNode> topUp(TestUser user, String key, long amount) {
         return post("/api/wallets/" + user.walletId() + "/top-ups", user.token(), key,
                 "{\"amount\":\"" + amount + "\"}");

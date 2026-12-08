@@ -36,3 +36,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# JVM crash reports
+hs_err_pid*.log
