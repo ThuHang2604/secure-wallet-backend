@@ -40,6 +40,8 @@ class AuthStatusIntegrationTest {
     private static final String SECRET = UUID.randomUUID().toString() + UUID.randomUUID();
     private static final String EMAIL = "frank@example.com";
     private static final String PASSWORD = "integration-test-pw";
+    private static final String ISSUER = "secure-wallet-backend";
+    private static final String AUDIENCE = "secure-wallet-api";
     private static final ParameterizedTypeReference<Map<String, Object>> JSON = new ParameterizedTypeReference<>() {
     };
 
@@ -65,11 +67,16 @@ class AuthStatusIntegrationTest {
     }
 
     @Test
-    void loginIssuesAnHs256Token() {
+    void loginIssuesAShortLivedHs256Token() {
         String token = (String) login(EMAIL, PASSWORD).getBody().get("token");
 
         var parsed = Jwts.parser().verifyWith(key(SECRET)).build().parseSignedClaims(token);
         assertThat(parsed.getHeader().getAlgorithm()).isEqualTo("HS256");
+        var claims = parsed.getPayload();
+        assertThat(claims.getIssuer()).isEqualTo(ISSUER);
+        assertThat(claims.getAudience()).containsExactly(AUDIENCE);
+        assertThat(Duration.between(claims.getIssuedAt().toInstant(), claims.getExpiration().toInstant()))
+                .isEqualTo(Duration.ofMinutes(15));
     }
 
     @Test
@@ -94,14 +101,30 @@ class AuthStatusIntegrationTest {
         rejected.put("HS512 with the right secret", claims().signWith(key(SECRET), Jwts.SIG.HS512).compact());
         rejected.put("RS256", claims().signWith(Jwts.SIG.RS256.keyPair().build().getPrivate()).compact());
 
+        rejected.put("wrong issuer", sign(claims().issuer("someone-else")));
+        rejected.put("no issuer", sign(claims().issuer(null)));
+        rejected.put("wrong audience", sign(unaddressed().audience().add("another-api").and()));
+        rejected.put("no audience", sign(unaddressed()));
+        rejected.put("no expiry", sign(claims().expiration(null)));
+
         rejected.forEach((name, token) -> assertUnauthorized(name, me(token)));
     }
 
     private JwtBuilder claims() {
+        return unaddressed().audience().add(AUDIENCE).and();
+    }
+
+    /** Everything but the audience, which the builder can add to but not replace. */
+    private JwtBuilder unaddressed() {
         return Jwts.builder()
+                .issuer(ISSUER)
                 .subject(EMAIL)
                 .issuedAt(new Date())
                 .expiration(Date.from(Instant.now().plus(Duration.ofMinutes(5))));
+    }
+
+    private static String sign(JwtBuilder token) {
+        return token.signWith(key(SECRET), Jwts.SIG.HS256).compact();
     }
 
     private static SecretKey key(String secret) {
