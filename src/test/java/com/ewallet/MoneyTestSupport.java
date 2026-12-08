@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.IntFunction;
 
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -43,6 +44,14 @@ abstract class MoneyTestSupport {
     protected record TestUser(String username, String token, String walletId) {
     }
 
+    private final List<TestUser> users = new ArrayList<>();
+
+    // Whatever a test did, every wallet it used must still agree with its ledger
+    @AfterEach
+    void everyWalletMatchesItsLedger() {
+        users.forEach(user -> assertBalanceMatchesLedger(user, balance(user)));
+    }
+
     // Test classes share one database, so names must not repeat
     protected TestUser newUser() {
         String username = "m" + UUID.randomUUID().toString().substring(0, 12);
@@ -53,7 +62,9 @@ abstract class MoneyTestSupport {
                 JsonNode.class).get("token").asText();
         String walletId = rest.exchange("/api/wallets", HttpMethod.GET, new HttpEntity<>(auth(token)), JsonNode.class)
                 .getBody().get(0).get("id").asText();
-        return new TestUser(username, token, walletId);
+        TestUser user = new TestUser(username, token, walletId);
+        users.add(user);
+        return user;
     }
 
     protected ResponseEntity<JsonNode> post(String path, String token, String idempotencyKey, String json) {
@@ -119,6 +130,11 @@ abstract class MoneyTestSupport {
     protected int entryCount(TestUser user) {
         return jdbc.queryForObject("SELECT count(*) FROM ledger_entries e JOIN wallets w ON w.id = e.wallet_id "
                 + "WHERE w.public_id = ?::uuid", Integer.class, user.walletId());
+    }
+
+    protected int transferCount(TestUser sender) {
+        return jdbc.queryForObject("SELECT count(*) FROM transactions t JOIN users u ON u.id = t.initiator_user_id "
+                + "WHERE u.username = ? AND t.type = 'TRANSFER'", Integer.class, sender.username());
     }
 
     /** The balance must be exactly what the ledger adds up to. */
