@@ -70,6 +70,11 @@ abstract class MoneyTestSupport {
                 "{\"amount\":\"" + amount + "\"}");
     }
 
+    protected ResponseEntity<JsonNode> transfer(TestUser from, String toUsername, String key, long amount) {
+        return post("/api/transfers", from.token(), key, "{\"fromWalletId\":\"" + from.walletId()
+                + "\",\"toUsername\":\"" + toUsername + "\",\"amount\":\"" + amount + "\"}");
+    }
+
     protected void assertError(ResponseEntity<JsonNode> response, HttpStatus status, String code) {
         assertThat(response.getStatusCode()).as(String.valueOf(response.getBody())).isEqualTo(status);
         assertThat(response.getBody().get("code").asText()).isEqualTo(code);

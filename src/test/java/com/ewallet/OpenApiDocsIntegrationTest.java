@@ -30,7 +30,8 @@ class OpenApiDocsIntegrationTest {
                 "VALIDATION_ERROR", "MALFORMED_REQUEST", "BAD_REQUEST", "INVALID_CREDENTIALS", "UNAUTHENTICATED",
                 "ACCESS_DENIED", "NOT_FOUND", "METHOD_NOT_ALLOWED", "NOT_ACCEPTABLE", "CONFLICT",
                 "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR", "IDEMPOTENCY_CONFLICT", "WALLET_LOCKED",
-                "LIMIT_EXCEEDED", "DAILY_LIMIT_EXCEEDED");
+                "LIMIT_EXCEEDED", "DAILY_LIMIT_EXCEEDED", "INSUFFICIENT_FUNDS", "RECIPIENT_NOT_FOUND", "SAME_WALLET",
+                "CURRENCY_MISMATCH");
     }
 
     @Test
@@ -44,6 +45,8 @@ class OpenApiDocsIntegrationTest {
         assertStatuses(docs, "/paths/~1api~1wallets/get", "200", "401", "500");
         assertStatuses(docs, "/paths/~1api~1wallets~1{publicId}/get", "200", "400", "401", "404", "500");
         assertStatuses(docs, "/paths/~1api~1wallets~1{publicId}~1top-ups/post",
+                "200", "400", "401", "404", "409", "415", "422", "500");
+        assertStatuses(docs, "/paths/~1api~1transfers/post",
                 "200", "400", "401", "404", "409", "415", "422", "500");
     }
 

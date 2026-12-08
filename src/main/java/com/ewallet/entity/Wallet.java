@@ -72,6 +72,15 @@ public class Wallet {
         balance = balance.add(amount);
     }
 
+    /** Takes money out. Call only on a wallet locked for update. */
+    public void debit(BigDecimal amount) {
+        requireMovable(amount);
+        if (balance.compareTo(amount) < 0) {
+            throw new ApiException(ErrorCode.INSUFFICIENT_FUNDS, "The balance is too low");
+        }
+        balance = balance.subtract(amount);
+    }
+
     private void requireMovable(BigDecimal amount) {
         // Callers validate input first; reaching this with a bad amount is a bug
         if (amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 0) {

@@ -23,6 +23,10 @@ public enum ErrorCode {
     WALLET_LOCKED(HttpStatus.UNPROCESSABLE_ENTITY, "A wallet involved is locked"),
     LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "The amount is over the limit for one transaction"),
     DAILY_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "The amount would pass the daily limit"),
+    INSUFFICIENT_FUNDS(HttpStatus.UNPROCESSABLE_ENTITY, "The balance is too low"),
+    RECIPIENT_NOT_FOUND(HttpStatus.UNPROCESSABLE_ENTITY, "No user can receive money under that username"),
+    SAME_WALLET(HttpStatus.UNPROCESSABLE_ENTITY, "The sender and the recipient are the same"),
+    CURRENCY_MISMATCH(HttpStatus.UNPROCESSABLE_ENTITY, "The wallets use different currencies"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error; quote the requestId when reporting it");
 
     private final HttpStatus status;

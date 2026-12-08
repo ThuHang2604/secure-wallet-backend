@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Positive;
 public record MoneyLimits(
         @Positive long topUpMax,
         @Positive long topUpDailyMax,
+        @Positive long transferMax,
         // Whose midnight starts a new day for daily limits
         @NotNull ZoneId dayZone) {
 }
