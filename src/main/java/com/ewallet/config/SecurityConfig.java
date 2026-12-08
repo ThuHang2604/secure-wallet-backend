@@ -1,5 +1,8 @@
 package com.ewallet.config;
 
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -7,7 +10,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.filter.CorsFilter;
 
+import com.ewallet.security.ApiCors;
 import com.ewallet.security.JwtAuthenticationFilter;
 import com.ewallet.security.SecurityExceptionHandler;
 
@@ -17,11 +22,14 @@ import jakarta.servlet.DispatcherType;
 public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final SecurityExceptionHandler securityExceptionHandler;
+    private final List<String> corsAllowedOrigins;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
-            SecurityExceptionHandler securityExceptionHandler) {
+            SecurityExceptionHandler securityExceptionHandler,
+            @Value("${app.cors.allowed-origins}") List<String> corsAllowedOrigins) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.securityExceptionHandler = securityExceptionHandler;
+        this.corsAllowedOrigins = corsAllowedOrigins;
     }
 
     @Bean
@@ -52,6 +60,8 @@ public class SecurityConfig {
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(securityExceptionHandler)
                         .accessDeniedHandler(securityExceptionHandler))
+                // Ahead of authentication: preflights carry no token, and errors need CORS headers too
+                .addFilterAt(ApiCors.filter(corsAllowedOrigins, securityExceptionHandler), CorsFilter.class)
                 .addFilterBefore(
                         jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class);

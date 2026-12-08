@@ -17,4 +17,9 @@ public class LoginRequest {
     @Size(max = 72, message = "Password must be at most 72 characters")
     @ToString.Exclude
     private String password;
+
+    // Runs during deserialization, so validation sees the normalized value
+    public void setEmail(String email) {
+        this.email = Emails.normalize(email);
+    }
 }

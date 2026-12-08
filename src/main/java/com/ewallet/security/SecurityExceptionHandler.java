@@ -1,6 +1,7 @@
 package com.ewallet.security;
 
 import com.ewallet.dto.ApiErrorResponse;
+import com.ewallet.dto.ErrorCode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,11 +32,10 @@ public class SecurityExceptionHandler
     ) throws IOException {
 
         writeError(
+                request,
                 response,
-                HttpServletResponse.SC_UNAUTHORIZED,
-                "UNAUTHENTICATED",
-                "Bạn cần đăng nhập hoặc cung cấp JWT hợp lệ",
-                request.getRequestURI()
+                ErrorCode.UNAUTHENTICATED,
+                "Authentication is required or the token is invalid"
         );
     }
 
@@ -47,32 +47,25 @@ public class SecurityExceptionHandler
     ) throws IOException {
 
         writeError(
+                request,
                 response,
-                HttpServletResponse.SC_FORBIDDEN,
-                "ACCESS_DENIED",
-                "Bạn không có quyền truy cập tài nguyên này",
-                request.getRequestURI()
+                ErrorCode.ACCESS_DENIED,
+                "You do not have permission to access this resource"
         );
     }
 
     private void writeError(
+            HttpServletRequest request,
             HttpServletResponse response,
-            int status,
-            String code,
-            String message,
-            String path
+            ErrorCode code,
+            String message
     ) throws IOException {
 
-        response.setStatus(status);
+        response.setStatus(code.status().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
 
-        ApiErrorResponse error = new ApiErrorResponse(
-                status,
-                code,
-                message,
-                path
-        );
+        ApiErrorResponse error = ApiErrorResponse.of(code, message, request);
 
         objectMapper.writeValue(response.getWriter(), error);
     }

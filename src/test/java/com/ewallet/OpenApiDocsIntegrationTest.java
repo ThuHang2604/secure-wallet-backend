@@ -1,0 +1,80 @@
+package com.ewallet;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.context.annotation.Import;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+/** The frontend is built from this document. */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@Import(TestcontainersConfig.class)
+class OpenApiDocsIntegrationTest {
+
+    @Autowired
+    private TestRestTemplate rest;
+
+    @Test
+    void errorFormatAndCodesAreDocumented() {
+        JsonNode schema = apiDocs().at("/components/schemas/ApiErrorResponse");
+
+        assertThat(schema.get("properties").fieldNames()).toIterable()
+                .containsExactlyInAnyOrder("timestamp", "status", "code", "message", "path", "requestId");
+        // Clients depend on these names: this list may grow, but nothing in it may change
+        assertThat(schema.at("/properties/code/enum")).extracting(JsonNode::asText).containsExactlyInAnyOrder(
+                "VALIDATION_ERROR", "MALFORMED_REQUEST", "BAD_REQUEST", "INVALID_CREDENTIALS", "UNAUTHENTICATED",
+                "ACCESS_DENIED", "NOT_FOUND", "METHOD_NOT_ALLOWED", "NOT_ACCEPTABLE", "CONFLICT",
+                "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR");
+    }
+
+    @Test
+    void eachEndpointListsItsStatusCodes() {
+        JsonNode docs = apiDocs();
+
+        assertStatuses(docs, "/paths/~1api~1auth~1register/post", "200", "400", "401", "409", "415", "500");
+        assertStatuses(docs, "/paths/~1api~1auth~1login/post", "200", "400", "401", "415", "500");
+        assertStatuses(docs, "/paths/~1api~1auth~1me/get", "200", "401", "500");
+        assertStatuses(docs, "/paths/~1api~1admin~1dashboard/get", "200", "401", "403", "500");
+    }
+
+    @Test
+    void onlyRegisterAndLoginArePublic() {
+        JsonNode docs = apiDocs();
+
+        assertThat(docs.at("/paths/~1api~1auth~1register/post/security")).isEmpty();
+        assertThat(docs.at("/paths/~1api~1auth~1login/post/security")).isEmpty();
+        assertThat(docs.at("/security/0/bearerAuth").isMissingNode()).isFalse();
+        assertThat(docs.at("/paths/~1api~1auth~1me/get/security").isMissingNode()).isTrue();
+    }
+
+    @Test
+    void jsonResponsesAreDeclaredAsJson() {
+        JsonNode docs = apiDocs();
+
+        assertThat(docs.at("/paths/~1api~1auth~1login/post/responses/200/content/application~1json/schema/$ref")
+                .asText()).isEqualTo("#/components/schemas/LoginResponse");
+        assertThat(docs.at("/paths/~1api~1auth~1me/get/responses/200/content/application~1json/schema/$ref")
+                .asText()).isEqualTo("#/components/schemas/UserResponse");
+    }
+
+    private void assertStatuses(JsonNode docs, String operation, String... statuses) {
+        JsonNode responses = docs.at(operation + "/responses");
+        assertThat(responses.fieldNames()).as(operation).toIterable().containsExactlyInAnyOrder(statuses);
+        for (String status : statuses) {
+            if (!status.equals("200")) {
+                assertThat(responses.at("/" + status + "/content/application~1json/schema/$ref").asText())
+                        .as(operation + " " + status)
+                        .isEqualTo("#/components/schemas/ApiErrorResponse");
+            }
+        }
+    }
+
+    private JsonNode apiDocs() {
+        return rest.getForObject("/v3/api-docs", JsonNode.class);
+    }
+}
