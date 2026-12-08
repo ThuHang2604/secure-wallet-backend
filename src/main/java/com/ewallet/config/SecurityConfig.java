@@ -14,6 +14,8 @@ import org.springframework.web.filter.CorsFilter;
 
 import com.ewallet.security.ApiCors;
 import com.ewallet.security.JwtAuthenticationFilter;
+import com.ewallet.security.RateLimitFilter;
+import com.ewallet.security.RateLimiter;
 import com.ewallet.security.SecurityExceptionHandler;
 
 import jakarta.servlet.DispatcherType;
@@ -38,10 +40,12 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http)
-            throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, RateLimiter rateLimiter,
+            RateLimitSettings rateLimits) throws Exception {
 
         http
+                // No CSRF token: only refresh and logout act on a cookie. It is SameSite=Strict, and the
+                // CORS filter below refuses browser requests from origins that are not allowed
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         // Lets errors keep their own status; a direct request to /error still needs a token
@@ -53,7 +57,9 @@ public class SecurityConfig {
                                 "/swagger-resources/**",
                                 "/webjars/**",
                                 "/api/auth/register",
-                                "/api/auth/login")
+                                "/api/auth/login",
+                                "/api/auth/refresh",
+                                "/api/auth/logout")
                         .permitAll()
                         .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
                         .anyRequest().authenticated())
@@ -64,7 +70,11 @@ public class SecurityConfig {
                 .addFilterAt(ApiCors.filter(corsAllowedOrigins, securityExceptionHandler), CorsFilter.class)
                 .addFilterBefore(
                         jwtAuthenticationFilter,
-                        UsernamePasswordAuthenticationFilter.class);
+                        UsernamePasswordAuthenticationFilter.class)
+                // After CORS, so a browser can read the 429, and after authentication, to know the user
+                .addFilterAfter(
+                        new RateLimitFilter(rateLimiter, rateLimits, securityExceptionHandler),
+                        JwtAuthenticationFilter.class);
 
         return http.build();
     }

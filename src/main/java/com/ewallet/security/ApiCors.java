@@ -39,20 +39,29 @@ public final class ApiCors {
             }
         }
 
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        // Credentials (cookies) only where the refresh cookie is set or read; elsewhere the token
+        // travels in the Authorization header. The first matching path wins
+        CorsConfiguration withCookie = rules(origins);
+        withCookie.setAllowCredentials(true);
+        for (String path : List.of("/api/auth/login", "/api/auth/refresh", "/api/auth/logout")) {
+            source.registerCorsConfiguration(path, withCookie);
+        }
+        source.registerCorsConfiguration("/**", rules(origins));
+        CorsFilter filter = new CorsFilter(source);
+        filter.setCorsProcessor(new ErrorFormatCorsProcessor(onRejected));
+        return filter;
+    }
+
+    private static CorsConfiguration rules(List<String> origins) {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(origins); // none listed means no cross-origin access
         cors.setAllowedMethods(List.of("GET", "POST"));
         cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, RequestIdFilter.HEADER,
                 Idempotency.HEADER));
-        cors.setExposedHeaders(List.of(RequestIdFilter.HEADER));
+        cors.setExposedHeaders(List.of(RequestIdFilter.HEADER, HttpHeaders.RETRY_AFTER));
         cors.setMaxAge(Duration.ofHours(1));
-        // Credentials (cookies) stay off: the token travels in the Authorization header
-
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", cors);
-        CorsFilter filter = new CorsFilter(source);
-        filter.setCorsProcessor(new ErrorFormatCorsProcessor(onRejected));
-        return filter;
+        return cors;
     }
 
     /** Spring rejects with a plain-text body; this keeps the API's error format. */

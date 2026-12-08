@@ -31,15 +31,17 @@ class OpenApiDocsIntegrationTest {
                 "ACCESS_DENIED", "NOT_FOUND", "METHOD_NOT_ALLOWED", "NOT_ACCEPTABLE", "CONFLICT",
                 "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR", "IDEMPOTENCY_CONFLICT", "WALLET_LOCKED",
                 "LIMIT_EXCEEDED", "DAILY_LIMIT_EXCEEDED", "INSUFFICIENT_FUNDS", "RECIPIENT_NOT_FOUND", "SAME_WALLET",
-                "CURRENCY_MISMATCH");
+                "CURRENCY_MISMATCH", "RATE_LIMITED");
     }
 
     @Test
     void eachEndpointListsItsStatusCodes() {
         JsonNode docs = apiDocs();
 
-        assertStatuses(docs, "/paths/~1api~1auth~1register/post", "200", "400", "401", "409", "415", "500");
-        assertStatuses(docs, "/paths/~1api~1auth~1login/post", "200", "400", "401", "415", "500");
+        assertStatuses(docs, "/paths/~1api~1auth~1register/post", "200", "400", "401", "409", "415", "429", "500");
+        assertStatuses(docs, "/paths/~1api~1auth~1login/post", "200", "400", "401", "415", "429", "500");
+        assertStatuses(docs, "/paths/~1api~1auth~1refresh/post", "200", "401", "403", "429", "500");
+        assertStatuses(docs, "/paths/~1api~1auth~1logout/post", "204", "403", "500");
         assertStatuses(docs, "/paths/~1api~1auth~1me/get", "200", "401", "500");
         assertStatuses(docs, "/paths/~1api~1admin~1dashboard/get", "200", "401", "403", "500");
         assertStatuses(docs, "/paths/~1api~1wallets/get", "200", "401", "500");
@@ -47,7 +49,9 @@ class OpenApiDocsIntegrationTest {
         assertStatuses(docs, "/paths/~1api~1wallets~1{publicId}~1top-ups/post",
                 "200", "400", "401", "404", "409", "415", "422", "500");
         assertStatuses(docs, "/paths/~1api~1transfers/post",
-                "200", "400", "401", "404", "409", "415", "422", "500");
+                "200", "400", "401", "404", "409", "415", "422", "429", "500");
+        assertThat(docs.at("/paths/~1api~1transfers/post/responses/429/headers/Retry-After").isMissingNode())
+                .isFalse();
         assertStatuses(docs, "/paths/~1api~1transactions/get", "200", "400", "401", "500");
         assertStatuses(docs, "/paths/~1api~1transactions~1{id}/get", "200", "400", "401", "404", "500");
     }
@@ -76,11 +80,13 @@ class OpenApiDocsIntegrationTest {
     }
 
     @Test
-    void onlyRegisterAndLoginArePublic() {
+    void onlyMeNeedsABearerTokenUnderAuth() {
         JsonNode docs = apiDocs();
 
         assertThat(docs.at("/paths/~1api~1auth~1register/post/security")).isEmpty();
         assertThat(docs.at("/paths/~1api~1auth~1login/post/security")).isEmpty();
+        assertThat(docs.at("/paths/~1api~1auth~1refresh/post/security")).isEmpty();
+        assertThat(docs.at("/paths/~1api~1auth~1logout/post/security")).isEmpty();
         assertThat(docs.at("/security/0/bearerAuth").isMissingNode()).isFalse();
         assertThat(docs.at("/paths/~1api~1auth~1me/get/security").isMissingNode()).isTrue();
     }
@@ -105,7 +111,7 @@ class OpenApiDocsIntegrationTest {
         JsonNode responses = docs.at(operation + "/responses");
         assertThat(responses.fieldNames()).as(operation).toIterable().containsExactlyInAnyOrder(statuses);
         for (String status : statuses) {
-            if (!status.equals("200")) {
+            if (!status.startsWith("2")) {
                 assertThat(responses.at("/" + status + "/content/application~1json/schema/$ref").asText())
                         .as(operation + " " + status)
                         .isEqualTo("#/components/schemas/ApiErrorResponse");

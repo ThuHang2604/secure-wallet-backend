@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@EnableConfigurationProperties(MoneyLimits.class)
+@EnableConfigurationProperties({ MoneyLimits.class, RefreshTokenSettings.class, RateLimitSettings.class })
 public class MoneyConfig {
 
     @Bean

@@ -40,7 +40,8 @@ public class TransferController {
     @ApiErrors({ ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.UNAUTHENTICATED,
             ErrorCode.NOT_FOUND, ErrorCode.IDEMPOTENCY_CONFLICT, ErrorCode.UNSUPPORTED_MEDIA_TYPE,
             ErrorCode.RECIPIENT_NOT_FOUND, ErrorCode.SAME_WALLET, ErrorCode.WALLET_LOCKED,
-            ErrorCode.CURRENCY_MISMATCH, ErrorCode.LIMIT_EXCEEDED, ErrorCode.INSUFFICIENT_FUNDS })
+            ErrorCode.CURRENCY_MISMATCH, ErrorCode.LIMIT_EXCEEDED, ErrorCode.INSUFFICIENT_FUNDS,
+            ErrorCode.RATE_LIMITED })
     public TransactionResponse transfer(
             // Optional to Spring so that a missing header is reported like any other invalid field
             @Parameter(required = true, description = "New for each transfer, the same when retrying one. A UUID works")

@@ -6,6 +6,9 @@ import com.ewallet.dto.auth.RegisterRequest;
 import com.ewallet.service.AuditLog;
 import com.ewallet.service.AuthService;
 import com.ewallet.service.JwtService;
+import com.ewallet.service.RefreshTokens;
+import com.ewallet.dto.ErrorCode;
+import com.ewallet.exception.ApiException;
 import com.ewallet.exception.BadRequestException;
 import com.ewallet.exception.ConflictException;
 import com.ewallet.exception.InvalidCredentialsException;
@@ -36,6 +39,8 @@ public class AuthServiceImpl implements AuthService {
     private final TransactionOperations transaction;
 
     private final AuditLog auditLog;
+
+    private final RefreshTokens refreshTokens;
 
     @Override
     public void register(RegisterRequest request) {
@@ -83,7 +88,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public LoginResponse login(LoginRequest request) {
+    public Session login(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail()).orElse(null);
         if (user == null) {
             auditLog.failure(AuditAction.LOGIN, null);
@@ -97,11 +102,36 @@ public class AuthServiceImpl implements AuthService {
             throw new InvalidCredentialsException();
         }
 
-        String token = jwtService.generateToken(user.getEmail());
-        auditLog.success(AuditAction.LOGIN, user.getId());
+        RefreshTokens.Issued refreshToken = transaction.execute(status -> {
+            auditLog.success(AuditAction.LOGIN, user.getId());
+            return refreshTokens.start(user);
+        });
 
-        return new LoginResponse(token, user.getUsername(), user.getEmail());
+        return session(user, refreshToken);
+    }
 
+    @Override
+    public Session refresh(String refreshToken) {
+        // The transaction commits before anything is thrown, so a revocation is never rolled back
+        RefreshTokens.Rotation rotation = transaction.execute(status -> refreshTokens.rotate(refreshToken));
+        if (rotation instanceof RefreshTokens.Rotated rotated) {
+            return session(rotated.user(), rotated.issued());
+        }
+        if (rotation instanceof RefreshTokens.Reused reused) {
+            auditLog.failure(AuditAction.REFRESH_REUSE, reused.userId());
+        }
+        throw new ApiException(ErrorCode.UNAUTHENTICATED, "The session has ended, log in again");
+    }
+
+    @Override
+    public void logout(String refreshToken) {
+        transaction.executeWithoutResult(status -> refreshTokens.revoke(refreshToken)
+                .ifPresent(userId -> auditLog.success(AuditAction.LOGOUT, userId)));
+    }
+
+    private Session session(User user, RefreshTokens.Issued refreshToken) {
+        String accessToken = jwtService.generateToken(user.getEmail());
+        return new Session(new LoginResponse(accessToken, user.getUsername(), user.getEmail()), refreshToken);
     }
 
     @Override

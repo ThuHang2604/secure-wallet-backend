@@ -52,6 +52,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return error(ErrorCode.INVALID_CREDENTIALS, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(RateLimitedException.class)
+    public ResponseEntity<Object> handleRateLimitedException(RateLimitedException ex, HttpServletRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.RETRY_AFTER, RateLimitedException.retryAfterSeconds(ex.getRetryAfter()));
+        ErrorCode code = ErrorCode.RATE_LIMITED;
+        return json(code.status(), headers, ApiErrorResponse.of(code, ex.getMessage(), request));
+    }
+
     // Left to Spring Security, which answers 401 or 403; the catch-all below would make them 500
     @ExceptionHandler({ AuthenticationException.class, AccessDeniedException.class })
     public void rethrowSecurityException(RuntimeException ex) {

@@ -7,6 +7,12 @@ import com.ewallet.dto.auth.UserResponse;
 
 public interface AuthService {
     void register(RegisterRequest request);
-    LoginResponse login(LoginRequest request);
+    Session login(LoginRequest request);
+    Session refresh(String refreshToken);
+    void logout(String refreshToken);
     UserResponse getCurrentUser(String email);
+
+    /** The response body, and the refresh token that goes into the cookie. */
+    record Session(LoginResponse response, RefreshTokens.Issued refreshToken) {
+    }
 }

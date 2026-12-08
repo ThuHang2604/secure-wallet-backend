@@ -3,7 +3,6 @@ package com.ewallet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
-import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,10 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
-import com.ewallet.entity.Role;
-import com.ewallet.entity.User;
-import com.ewallet.repository.UserRepository;
+import org.testcontainers.containers.PostgreSQLContainer;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfig.class)
@@ -35,7 +31,7 @@ class RoleAndDisabledAccountIntegrationTest {
     private TestRestTemplate rest;
 
     @Autowired
-    private UserRepository users;
+    private PostgreSQLContainer<?> postgres;
 
     @Test
     void userRoleIsForbiddenFromAdminPaths() {
@@ -54,7 +50,7 @@ class RoleAndDisabledAccountIntegrationTest {
     void adminRoleCanOpenTheDashboard() {
         register("peggy");
         // No API creates admins, so the role is set directly
-        update("peggy", user -> user.setRole(Role.ADMIN));
+        update("peggy", "role = 'ADMIN'");
 
         var response = get(DASHBOARD, token("peggy"));
 
@@ -68,7 +64,7 @@ class RoleAndDisabledAccountIntegrationTest {
         String token = token("quinn");
         assertThat(get("/api/auth/me", token).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        update("quinn", user -> user.setIsActive(false));
+        update("quinn", "is_active = false");
 
         var login = login("quinn");
         assertThat(login.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
@@ -97,10 +93,10 @@ class RoleAndDisabledAccountIntegrationTest {
         return (String) login(username).getBody().get("token");
     }
 
-    private void update(String username, Consumer<User> change) {
-        User user = users.findByEmail(username + "@example.com").orElseThrow();
-        change.accept(user);
-        users.save(user);
+    // As the owner: the application itself is not allowed to change users
+    private void update(String username, String change) {
+        TestcontainersConfig.ownerJdbc(postgres)
+                .update("UPDATE users SET " + change + " WHERE email = ?", username + "@example.com");
     }
 
     private ResponseEntity<String> get(String path, String token) {

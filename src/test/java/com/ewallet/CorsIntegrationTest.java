@@ -54,7 +54,7 @@ class CorsIntegrationTest {
 
         assertThat(response.statusCode()).isEqualTo(401);
         assertThat(header(response, "Access-Control-Allow-Origin")).isEqualTo(ALLOWED);
-        assertThat(header(response, "Access-Control-Expose-Headers")).isEqualTo("X-Request-Id");
+        assertThat(header(response, "Access-Control-Expose-Headers")).isEqualTo("X-Request-Id, Retry-After");
         assertThat(header(response, "X-Request-Id")).isNotBlank();
     }
 
@@ -67,6 +67,40 @@ class CorsIntegrationTest {
                     .contains("\"code\":\"ACCESS_DENIED\"")
                     .contains("\"requestId\":\"" + header(response, "X-Request-Id") + "\"");
         }
+    }
+
+    @Test
+    void cookiesAreAllowedOnlyWhereTheRefreshCookieIsUsed() throws Exception {
+        for (String path : new String[] { "/api/auth/login", "/api/auth/refresh", "/api/auth/logout" }) {
+            var response = send(request(ALLOWED, path)
+                    .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                    .header("Access-Control-Request-Method", "POST"));
+
+            assertThat(header(response, "Access-Control-Allow-Credentials")).as(path).isEqualTo("true");
+            assertThat(header(response, "Access-Control-Allow-Origin")).as(path).isEqualTo(ALLOWED);
+        }
+    }
+
+    // The CSRF defence for the origins SameSite=Strict lets through, such as another port on this host
+    @Test
+    void anotherOriginCannotUseOrEndASessionWithTheCookie() throws Exception {
+        send(json("/api/auth/register", "{\"username\":\"csrf\",\"email\":\"csrf@example.com\","
+                + "\"password\":\"integration-test-pw\"}"));
+        String cookie = header(send(json("/api/auth/login",
+                "{\"email\":\"csrf@example.com\",\"password\":\"integration-test-pw\"}")), "Set-Cookie")
+                .split(";")[0];
+
+        for (String origin : new String[] { "http://localhost:9999", OTHER, "null" }) {
+            for (String path : new String[] { "/api/auth/logout", "/api/auth/refresh" }) {
+                var response = send(post(origin, path, cookie));
+
+                assertThat(response.statusCode()).as(origin + path).isEqualTo(403);
+                assertThat(header(response, "Set-Cookie")).isNull();
+            }
+        }
+
+        // Nothing above reached the session
+        assertThat(send(post(ALLOWED, "/api/auth/refresh", cookie)).statusCode()).isEqualTo(200);
     }
 
     @Test
@@ -104,8 +138,25 @@ class CorsIntegrationTest {
     }
 
     private HttpRequest.Builder request(String origin) {
-        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/me"))
-                .header("Origin", origin);
+        return request(origin, "/api/auth/me");
+    }
+
+    private HttpRequest.Builder request(String origin, String path) {
+        return HttpRequest.newBuilder(url(path)).header("Origin", origin);
+    }
+
+    private HttpRequest.Builder post(String origin, String path, String cookie) {
+        return request(origin, path).POST(HttpRequest.BodyPublishers.noBody()).header("Cookie", cookie);
+    }
+
+    private HttpRequest.Builder json(String path, String body) {
+        return HttpRequest.newBuilder(url(path))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+    }
+
+    private URI url(String path) {
+        return URI.create("http://localhost:" + port + path);
     }
 
     private HttpResponse<String> send(HttpRequest.Builder request) throws IOException, InterruptedException {

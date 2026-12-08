@@ -11,6 +11,7 @@ import com.ewallet.dto.ErrorCode;
 
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
@@ -27,6 +28,7 @@ import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 
 @Configuration
 @OpenAPIDefinition
@@ -43,9 +45,11 @@ public class SwaggerConfig {
             Secure Digital Wallet Backend API (simulated, no real money).
 
             ## Authentication
-            Call `POST /api/auth/login`, then send `Authorization: Bearer <token>`. Tokens expire \
-            (15 minutes by default) and there is no refresh token yet: on `UNAUTHENTICATED`, log in again. \
-            Do not send the header to register or login: an invalid or expired token is rejected there too.
+            Call `POST /api/auth/login`, then send `Authorization: Bearer <token>`. Access tokens expire \
+            (15 minutes by default). Login also sets a `refresh_token` cookie: on `UNAUTHENTICATED`, call \
+            `POST /api/auth/refresh` once, and log in again if that fails. A browser on another origin must \
+            send login, refresh and logout with `credentials: 'include'`. Do not send the header to register \
+            or login: an invalid or expired token is rejected there too.
 
             ## Errors
             Every error has the `ApiErrorResponse` body. Decide what to do and what to show from `code`, \
@@ -88,10 +92,16 @@ public class SwaggerConfig {
         String description = codes.stream()
                 .map(code -> "`%s`: %s".formatted(code, code.meaning()))
                 .collect(Collectors.joining("\n\n"));
-        return new ApiResponse()
+        ApiResponse response = new ApiResponse()
                 .description(description)
                 .content(new Content().addMediaType("application/json",
                         new MediaType().schema(new Schema<>().$ref("#/components/schemas/ApiErrorResponse"))));
+        if (codes.contains(ErrorCode.RATE_LIMITED)) {
+            response.addHeaderObject(HttpHeaders.RETRY_AFTER, new Header()
+                    .description("Seconds to wait before trying again")
+                    .schema(new Schema<Integer>().type("integer")));
+        }
+        return response;
     }
 
     @Bean
