@@ -129,6 +129,8 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
 					<argLine>-Duser.timezone=UTC</argLine>
+					<!-- Not the project root, so tests never pick up a developer's .env -->
+					<workingDirectory>${project.build.directory}</workingDirectory>
 				</configuration>
 			</plugin>
 			<plugin>
