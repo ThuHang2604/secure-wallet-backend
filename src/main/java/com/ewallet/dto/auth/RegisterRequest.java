@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.ToString;
@@ -16,6 +17,9 @@ import lombok.ToString;
 public class RegisterRequest {
     @NotBlank(message = "Username is required")
     @Size(min = 3, max = 50, message = "Username must be between 3 and 50 characters")
+    // * rather than +: an empty value is already reported by the two rules above
+    @Pattern(regexp = "[A-Za-z0-9._-]*",
+            message = "Username may only contain letters, digits, dots, underscores and hyphens")
     private String username;
 
     @NotBlank(message = "Email is required")
@@ -35,7 +39,11 @@ public class RegisterRequest {
         return password == null || password.getBytes(StandardCharsets.UTF_8).length <= 72;
     }
 
-    // Runs during deserialization, so validation sees the normalized value
+    // The setters run during deserialization, so validation sees the normalized values
+    public void setUsername(String username) {
+        this.username = username == null ? null : username.strip();
+    }
+
     public void setEmail(String email) {
         this.email = Emails.normalize(email);
     }

@@ -41,6 +41,11 @@ class ValidationIntegrationTest {
         invalid.put("blank username", body("username", "   "));
         invalid.put("short username", body("username", "ab"));
         invalid.put("long username", body("username", "a".repeat(51)));
+        invalid.put("too short once trimmed", body("username", "  ab  "));
+        for (String username : new String[] { "has space", "user@name", "slash/name", "<script>", "josé",
+                "tab\tname", "zero\u200Bwidth" }) {
+            invalid.put("username " + username, body("username", username));
+        }
         invalid.put("blank email", body("email", "   "));
         invalid.put("email without @", body("email", "not-an-email"));
         invalid.put("long email", body("email", "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63)
@@ -95,6 +100,26 @@ class ValidationIntegrationTest {
 
         var login = post("/api/auth/login", Map.of("email", "nora@example.com", "password", PASSWORD));
         assertThat(login.getBody()).containsEntry("username", "NoraK");
+    }
+
+    @Test
+    void usernameIsTrimmedAndMayUseTheAllowedCharacters() {
+        for (String[] sample : new String[][] {
+                { "  rita  ", "rita" },
+                { "Sam.O_Neil-99", "Sam.O_Neil-99" },
+                { "abc", "abc" },
+                { "u".repeat(50), "u".repeat(50) } }) {
+            String email = "name" + sample[1].length() + "@example.com";
+            var register = rest.postForEntity("/api/auth/register",
+                    Map.of("username", sample[0], "email", email, "password", PASSWORD), String.class);
+
+            assertThat(register.getStatusCode()).as(sample[0]).isEqualTo(HttpStatus.OK);
+            assertThat(users.findByEmail(email).orElseThrow().getUsername()).isEqualTo(sample[1]);
+        }
+
+        var duplicate = post("/api/auth/register",
+                Map.of("username", " RITA ", "email", "rita2@example.com", "password", PASSWORD));
+        assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
 
     /** A valid registration with one field replaced, or removed when the value is null. */
