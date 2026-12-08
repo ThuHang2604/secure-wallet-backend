@@ -13,7 +13,7 @@ public enum ErrorCode {
     BAD_REQUEST(HttpStatus.BAD_REQUEST, "The request cannot be processed"),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Login failed: wrong email or password, or the account is disabled"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "The token is missing, invalid or expired, or the account is disabled"),
-    ACCESS_DENIED(HttpStatus.FORBIDDEN, "The account's role does not allow this"),
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "The account's role, or the browser origin, is not allowed to do this"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "No such resource"),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "The path does not support this HTTP method"),
     NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "No response in the requested format"),

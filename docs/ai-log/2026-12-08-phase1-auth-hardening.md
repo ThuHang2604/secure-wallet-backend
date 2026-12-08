@@ -9,8 +9,9 @@ Branch: `feat/phase1-auth-hardening`
 - **Statuses:** failed login is 401 `INVALID_CREDENTIALS`. Duplicate username or email is 409 `CONFLICT`.
 - **Accounts:** emails are trimmed and lowercased (V2). Usernames are unique ignoring case (V3), trimmed and limited to `A-Z a-z 0-9 . _ -`, 3 to 50 characters.
 - **JWT:** HS256 only. `iss`, `aud` and an expiry are required. Lifetime defaults to 15 minutes (`JWT_ACCESS_TOKEN_TTL`). Startup fails if `JWT_SECRET` is under 32 bytes.
+- **CORS:** only origins in `CORS_ALLOWED_ORIGINS` may call the API from a browser, with `GET` and `POST` and the `Authorization`, `Content-Type` and `X-Request-Id` headers. `X-Request-Id` is exposed.
 - **API docs:** OpenAPI lists the error schema, all codes and each endpoint's status codes. Endpoints declare errors with `@ApiErrors`.
-- **Tests:** token attacks, validation, roles, disabled accounts, migrations and the API document.
+- **Tests:** token attacks, validation, roles, disabled accounts, migrations, CORS and the API document.
 
 ## API changes for clients
 
@@ -27,17 +28,18 @@ Branch: `feat/phase1-auth-hardening`
 - Existing usernames that break the new character rule are kept.
 - Production should keep 15-minute tokens until refresh tokens arrive in Phase 4. Local development may use longer ones.
 - Maven runs tests from `target/`, so a developer's `.env` cannot change test results.
+- With no origins configured, cross-origin requests are refused. `*` or a malformed origin stops startup. Cookies are not allowed.
+- A refused origin gets 403 `ACCESS_DENIED` in the usual error format.
 - No dependencies were added.
 
 ## Verification
 
-- `./mvnw clean verify`: 28 tests passed.
+- `./mvnw clean verify`: 34 tests passed.
 - The application was not started against the local database in this phase. V2 and V3 run at its next start. Read-only checks found no rows that would stop them.
 
 ## Open issues
 
 - No refresh token: users log in again when the access token expires (Phase 4).
-- No CORS configuration, so a browser frontend on another origin cannot call the API yet. `X-Request-Id` will also need to be exposed.
 - No rate limiting on login.
 - Registration (409) and login timing can reveal registered emails.
 - Requests that Tomcat rejects before they reach the application may not use the error format (not tested).
