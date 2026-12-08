@@ -15,6 +15,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -49,6 +50,25 @@ class AuthIntegrationTest {
         assertThat(get("/api/auth/me", null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
         assertThat(get("/api/admin/dashboard", token).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void unhandledErrorsKeepTheirStatus() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.TEXT_PLAIN);
+        var unsupported = rest.exchange("/api/auth/login", HttpMethod.POST, new HttpEntity<>("x", headers), JSON);
+        assertThat(unsupported.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        assertThat(unsupported.getBody()).doesNotContainKeys("trace", "message");
+
+        rest.postForEntity("/api/auth/register",
+                Map.of("username", "bob", "email", "bob@example.com", "password", PASSWORD), String.class);
+        String token = (String) rest.exchange("/api/auth/login", HttpMethod.POST,
+                new HttpEntity<>(Map.of("email", "bob@example.com", "password", PASSWORD)), JSON)
+                .getBody().get("token");
+        assertThat(get("/api/does-not-exist", token).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        // Without a token, unknown paths must still not reveal whether they exist
+        assertThat(get("/api/does-not-exist", null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     private ResponseEntity<Map<String, Object>> get(String path, String token) {
