@@ -23,7 +23,8 @@ import com.fasterxml.jackson.databind.JsonNode;
         "app.rate-limit.login-per-account.requests=3", "app.rate-limit.login-per-account.window=1h",
         "app.rate-limit.register-per-ip.requests=3", "app.rate-limit.register-per-ip.window=1h",
         "app.rate-limit.refresh-per-ip.requests=3", "app.rate-limit.refresh-per-ip.window=1h",
-        "app.rate-limit.transfer-per-user.requests=3", "app.rate-limit.transfer-per-user.window=1h" })
+        "app.rate-limit.transfer-per-user.requests=3", "app.rate-limit.transfer-per-user.window=1h",
+        "app.rate-limit.password-change-per-user.requests=3", "app.rate-limit.password-change-per-user.window=1h" })
 class RateLimitIntegrationTest extends MoneyTestSupport {
 
     @Autowired
@@ -104,6 +105,27 @@ class RateLimitIntegrationTest extends MoneyTestSupport {
         assertThat(transfer(bob, alice.username(), newKey(), 100).getStatusCode()).isEqualTo(HttpStatus.OK);
         // Reading is not limited
         assertThat(get("/api/transactions", alice.token()).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void passwordChangesAreLimitedPerUser() {
+        TestUser alice = newUser();
+        TestUser bob = newUser();
+        for (int i = 0; i < 3; i++) {
+            assertError(changePassword(alice, "not-the-password"), HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS");
+        }
+
+        // Even the right password has to wait, or guessing would only be slowed for wrong ones
+        assertLimited(changePassword(alice, "integration-test-pw"), 1200);
+        assertError(changePassword(bob, "not-the-password"), HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS");
+    }
+
+    private ResponseEntity<JsonNode> changePassword(TestUser user, String currentPassword) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(user.token());
+        return rest.exchange("/api/users/me/password", HttpMethod.PATCH, new HttpEntity<>(
+                Map.of("currentPassword", currentPassword, "newPassword", "another-test-password"), headers),
+                JsonNode.class);
     }
 
     private ResponseEntity<JsonNode> login(String email) {

@@ -43,6 +43,9 @@ class OpenApiDocsIntegrationTest {
         assertStatuses(docs, "/paths/~1api~1auth~1refresh/post", "200", "401", "403", "429", "500");
         assertStatuses(docs, "/paths/~1api~1auth~1logout/post", "204", "403", "500");
         assertStatuses(docs, "/paths/~1api~1auth~1me/get", "200", "401", "500");
+        assertStatuses(docs, "/paths/~1api~1users~1me/get", "200", "401", "500");
+        assertStatuses(docs, "/paths/~1api~1users~1me/patch", "200", "400", "401", "415", "500");
+        assertStatuses(docs, "/paths/~1api~1users~1me~1password/patch", "204", "400", "401", "415", "429", "500");
         assertStatuses(docs, "/paths/~1api~1admin~1dashboard/get", "200", "401", "403", "500");
         assertStatuses(docs, "/paths/~1api~1wallets/get", "200", "401", "500");
         assertStatuses(docs, "/paths/~1api~1wallets~1{publicId}/get", "200", "400", "401", "404", "500");

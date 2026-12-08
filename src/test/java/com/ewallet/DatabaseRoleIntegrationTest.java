@@ -57,7 +57,8 @@ class DatabaseRoleIntegrationTest {
                 + "information_schema.column_privileges WHERE grantee = 'ewallet_app' "
                 + "AND privilege_type = 'UPDATE'", String.class))
                 .containsExactlyInAnyOrder("wallets.balance", "wallets.status", "wallets.version",
-                        "wallets.updated_at", "refresh_token_families.revoked_at", "refresh_tokens.used_at");
+                        "wallets.updated_at", "refresh_token_families.revoked_at", "refresh_tokens.used_at",
+                        "users.display_name", "users.password_hash", "users.updated_at");
     }
 
     @Test
@@ -86,6 +87,9 @@ class DatabaseRoleIntegrationTest {
         assertDenied("CREATE TABLE extra (id int)");
         assertDenied("DROP TABLE users");
         assertDenied("UPDATE users SET role = 'ADMIN'");
+        assertDenied("UPDATE users SET email = 'x@example.com'");
+        assertDenied("UPDATE users SET username = 'x'");
+        assertDenied("UPDATE users SET is_active = true");
         assertDenied("UPDATE transactions SET amount = 1");
         assertDenied("UPDATE wallets SET user_id = 1");
         assertDenied("DELETE FROM wallets");

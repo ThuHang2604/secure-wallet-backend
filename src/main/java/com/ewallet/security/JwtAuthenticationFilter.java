@@ -68,6 +68,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                                 userDetails,
                                                 null,
                                                 userDetails.getAuthorities());
+                                // Which session this is, for a password change to spare
+                                authentication.setDetails(jwtService.extractSessionId(jwt));
 
                                 SecurityContextHolder.getContext()
                                                 .setAuthentication(authentication);

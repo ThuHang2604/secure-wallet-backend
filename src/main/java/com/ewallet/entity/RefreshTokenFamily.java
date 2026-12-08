@@ -1,6 +1,7 @@
 package com.ewallet.entity;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -19,6 +20,10 @@ public class RefreshTokenFamily {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Names the session in access tokens, as their sid claim
+    @Column(nullable = false, unique = true, updatable = false)
+    private UUID publicId;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false, updatable = false)
     private User user;
@@ -34,6 +39,7 @@ public class RefreshTokenFamily {
 
     public static RefreshTokenFamily of(User user, Instant expiresAt) {
         RefreshTokenFamily family = new RefreshTokenFamily();
+        family.publicId = UUID.randomUUID();
         family.user = user;
         family.expiresAt = expiresAt;
         return family;

@@ -7,5 +7,6 @@ public enum AuditAction {
     TRANSFER,
     LOGOUT,
     /** A used refresh token was presented again. */
-    REFRESH_REUSE
+    REFRESH_REUSE,
+    PASSWORD_CHANGE
 }

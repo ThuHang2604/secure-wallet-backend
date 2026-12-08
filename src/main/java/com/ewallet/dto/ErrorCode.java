@@ -11,7 +11,7 @@ public enum ErrorCode {
     VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "A field is invalid; the message lists the problems"),
     MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "The body is missing or not valid JSON"),
     BAD_REQUEST(HttpStatus.BAD_REQUEST, "The request cannot be processed"),
-    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Login failed: wrong email or password, or the account is disabled"),
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Wrong email or password at login (or the account is disabled), or wrong current password"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "The token is missing, invalid or expired, or the account is disabled"),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "The account's role, or the browser origin, is not allowed to do this"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "No such resource"),
