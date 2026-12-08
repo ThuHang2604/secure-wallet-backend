@@ -1,0 +1,52 @@
+package com.ewallet.dto;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * Every value {@code code} can take. Clients depend on these names: add new ones, but do not rename
+ * or reuse existing ones.
+ */
+public enum ErrorCode {
+
+    VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "A field is invalid; the message lists the problems"),
+    MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "The body is missing or not valid JSON"),
+    BAD_REQUEST(HttpStatus.BAD_REQUEST, "The request cannot be processed"),
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Login failed: wrong email or password, or the account is disabled"),
+    UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "The token is missing, invalid or expired, or the account is disabled"),
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "The account's role does not allow this"),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "No such resource"),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "The path does not support this HTTP method"),
+    NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "No response in the requested format"),
+    CONFLICT(HttpStatus.CONFLICT, "The username or email is already taken"),
+    UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Send the body as application/json"),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error; quote the requestId when reporting it");
+
+    private final HttpStatus status;
+    private final String meaning;
+
+    ErrorCode(HttpStatus status, String meaning) {
+        this.status = status;
+        this.meaning = meaning;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+
+    public String meaning() {
+        return meaning;
+    }
+
+    /** For errors raised by the framework, where only the status is known. */
+    static ErrorCode forStatus(HttpStatus status) {
+        return switch (status) {
+            case UNAUTHORIZED -> UNAUTHENTICATED;
+            case FORBIDDEN -> ACCESS_DENIED;
+            case NOT_FOUND -> NOT_FOUND;
+            case METHOD_NOT_ALLOWED -> METHOD_NOT_ALLOWED;
+            case NOT_ACCEPTABLE -> NOT_ACCEPTABLE;
+            case UNSUPPORTED_MEDIA_TYPE -> UNSUPPORTED_MEDIA_TYPE;
+            default -> status.is4xxClientError() ? BAD_REQUEST : INTERNAL_ERROR;
+        };
+    }
+}

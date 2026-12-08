@@ -1,6 +1,7 @@
 package com.ewallet.exception;
 
 import com.ewallet.dto.ApiErrorResponse;
+import com.ewallet.dto.ErrorCode;
 import com.ewallet.web.UnexpectedErrors;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,18 +28,18 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<Object> handleBadRequestException(BadRequestException ex, HttpServletRequest request) {
-        return error(HttpStatus.BAD_REQUEST, "BAD_REQUEST", ex.getMessage(), request);
+        return error(ErrorCode.BAD_REQUEST, ex.getMessage(), request);
     }
 
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<Object> handleConflictException(ConflictException ex, HttpServletRequest request) {
-        return error(HttpStatus.CONFLICT, "CONFLICT", ex.getMessage(), request);
+        return error(ErrorCode.CONFLICT, ex.getMessage(), request);
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<Object> handleInvalidCredentialsException(InvalidCredentialsException ex,
             HttpServletRequest request) {
-        return error(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", ex.getMessage(), request);
+        return error(ErrorCode.INVALID_CREDENTIALS, ex.getMessage(), request);
     }
 
     // Left to Spring Security, which answers 401 or 403; the catch-all below would make them 500
@@ -62,14 +63,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .map(error -> error.getDefaultMessage())
                 .sorted()
                 .collect(Collectors.joining("; "));
-        return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", message, servletRequest(request));
+        return error(ErrorCode.VALIDATION_ERROR, message, servletRequest(request));
     }
 
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return error(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Request body is missing or not valid JSON",
-                servletRequest(request));
+        return error(ErrorCode.MALFORMED_REQUEST, "Request body is missing or not valid JSON", servletRequest(request));
     }
 
     // All other Spring MVC exceptions end up here; their default bodies quote exception details
@@ -85,8 +85,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return json(status, headers, ApiErrorResponse.of(status, servletRequest.getRequestURI(), servletRequest));
     }
 
-    private ResponseEntity<Object> error(HttpStatus status, String code, String message, HttpServletRequest request) {
-        return json(status, new HttpHeaders(), ApiErrorResponse.of(status, code, message, request));
+    private ResponseEntity<Object> error(ErrorCode code, String message, HttpServletRequest request) {
+        return json(code.status(), new HttpHeaders(), ApiErrorResponse.of(code, message, request));
     }
 
     // The explicit content type keeps the body JSON whatever the Accept header says
