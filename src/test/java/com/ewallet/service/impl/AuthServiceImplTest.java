@@ -8,18 +8,20 @@ import static org.mockito.Mockito.when;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionOperations;
 
 import com.ewallet.dto.auth.RegisterRequest;
 import com.ewallet.entity.User;
 import com.ewallet.exception.ConflictException;
 import com.ewallet.repository.UserRepository;
+import com.ewallet.repository.WalletRepository;
 import com.ewallet.service.JwtService;
 
 class AuthServiceImplTest {
 
     private final UserRepository users = mock(UserRepository.class);
     private final AuthServiceImpl service = new AuthServiceImpl(users, mock(PasswordEncoder.class),
-            mock(JwtService.class));
+            mock(JwtService.class), mock(WalletRepository.class), TransactionOperations.withoutTransaction());
 
     @Test
     void duplicateInsertedByAConcurrentRequestIsAConflict() {
