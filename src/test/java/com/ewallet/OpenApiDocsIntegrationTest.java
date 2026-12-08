@@ -48,6 +48,8 @@ class OpenApiDocsIntegrationTest {
                 "200", "400", "401", "404", "409", "415", "422", "500");
         assertStatuses(docs, "/paths/~1api~1transfers/post",
                 "200", "400", "401", "404", "409", "415", "422", "500");
+        assertStatuses(docs, "/paths/~1api~1transactions/get", "200", "400", "401", "500");
+        assertStatuses(docs, "/paths/~1api~1transactions~1{id}/get", "200", "400", "401", "404", "500");
     }
 
     @Test
