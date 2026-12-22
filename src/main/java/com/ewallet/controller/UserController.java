@@ -54,8 +54,8 @@ public class UserController {
     }
 
     @PatchMapping("/password")
-    @Operation(summary = "Change the password", description = "This session stays; every other session can no "
-            + "longer refresh, though access tokens it already has work until they expire. A wrong current "
+    @Operation(summary = "Change the password", description = "This session stays; every other session ends at "
+            + "once, its access tokens included. A wrong current "
             + "password is INVALID_CREDENTIALS, which does not mean this session has ended.")
     @ApiResponse(responseCode = "204", description = "Password changed")
     @ApiErrors({ ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.INVALID_CREDENTIALS,

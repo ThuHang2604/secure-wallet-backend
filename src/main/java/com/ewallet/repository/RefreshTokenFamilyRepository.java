@@ -20,6 +20,9 @@ public interface RefreshTokenFamilyRepository extends JpaRepository<RefreshToken
     @Query("select f from RefreshTokenFamily f where f.id = :id")
     Optional<RefreshTokenFamily> lockById(@Param("id") Long id);
 
+    // Asked on every authenticated request; both columns have unique indexes
+    boolean existsByPublicIdAndUserEmailAndRevokedAtIsNull(UUID publicId, String email);
+
     // Waits for a rotation in progress, which holds its family's row, and then revokes that family too
     @Modifying(flushAutomatically = true)
     @Query("update RefreshTokenFamily f set f.revokedAt = :now "

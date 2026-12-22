@@ -1,6 +1,7 @@
 package com.ewallet.security;
 
 import com.ewallet.service.JwtService;
+import com.ewallet.service.RefreshTokens;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,6 +19,7 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import java.io.IOException;
+import java.util.UUID;
 import io.jsonwebtoken.JwtException;
 
 @Component
@@ -28,6 +30,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         private final JwtService jwtService;
         private final UserDetailsService userDetailsService;
         private final SecurityExceptionHandler securityExceptionHandler;
+        private final RefreshTokens refreshTokens;
 
         // These authenticate with the refresh cookie. A client whose access token has just expired may
         // still attach it, and that must not stop it refreshing or logging out
@@ -62,6 +65,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                 return;
                         }
 
+                        // Asked on every request, never cached, so logout, a lock or a password change
+                        // ends the session's access tokens at once. A token naming no session is refused
+                        UUID sessionId = jwtService.extractSessionId(jwt);
+                        if (sessionId == null || !refreshTokens.isOpen(sessionId, userDetails.getUsername())) {
+                                securityExceptionHandler.commence(request, response,
+                                                new InsufficientAuthenticationException("Session is not open"));
+                                return;
+                        }
+
                         if (jwtService.validateToken(jwt, userDetails.getUsername())) {
 
                                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
@@ -69,7 +81,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                                 null,
                                                 userDetails.getAuthorities());
                                 // Which session this is, for a password change to spare
-                                authentication.setDetails(jwtService.extractSessionId(jwt));
+                                authentication.setDetails(sessionId);
 
                                 SecurityContextHolder.getContext()
                                                 .setAuthentication(authentication);
