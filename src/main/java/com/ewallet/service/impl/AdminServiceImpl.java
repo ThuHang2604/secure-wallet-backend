@@ -1,5 +1,6 @@
 package com.ewallet.service.impl;
 
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -12,9 +13,11 @@ import com.ewallet.dto.ErrorCode;
 import com.ewallet.entity.AuditAction;
 import com.ewallet.entity.Role;
 import com.ewallet.entity.User;
+import com.ewallet.entity.Wallet;
 import com.ewallet.exception.ApiException;
 import com.ewallet.exception.NotFoundException;
 import com.ewallet.repository.UserRepository;
+import com.ewallet.repository.WalletRepository;
 import com.ewallet.service.AdminService;
 import com.ewallet.service.AuditLog;
 import com.ewallet.service.RefreshTokens;
@@ -26,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 public class AdminServiceImpl implements AdminService {
 
     private final UserRepository users;
+    private final WalletRepository wallets;
     private final TransactionOperations transaction;
     private final AuditLog auditLog;
     private final RefreshTokens refreshTokens;
@@ -38,6 +42,24 @@ public class AdminServiceImpl implements AdminService {
     @Override
     public void unlockUser(String adminEmail, Long userId, String reason) {
         setActive(adminEmail, userId, reason, true);
+    }
+
+    @Override
+    public void lockWallet(String adminEmail, UUID walletId, String reason) {
+        audited(AuditAction.WALLET_LOCK, adminEmail, reason, () -> lockWalletRow(walletId), Wallet::getUser,
+                Wallet::lock);
+    }
+
+    @Override
+    public void unlockWallet(String adminEmail, UUID walletId, String reason) {
+        audited(AuditAction.WALLET_UNLOCK, adminEmail, reason, () -> lockWalletRow(walletId), Wallet::getUser,
+                Wallet::unlock);
+    }
+
+    // The same row lock transfers and top-ups take, so a lock cannot interleave with moving money
+    private Wallet lockWalletRow(UUID walletId) {
+        return wallets.findIdByPublicId(walletId).flatMap(wallets::lockById)
+                .orElseThrow(() -> new NotFoundException("Wallet not found"));
     }
 
     private void setActive(String adminEmail, Long userId, String reason, boolean active) {

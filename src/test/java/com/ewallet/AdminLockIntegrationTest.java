@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
@@ -163,6 +164,71 @@ class AdminLockIntegrationTest extends MoneyTestSupport {
                 "USER_LOCK|FAILURE|" + userId(target) + "|Owner reported the phone stolen");
     }
 
+    @Test
+    void aLockedWalletMovesNoMoneyButItsOwnerCanStillUseTheAccount() {
+        TestUser admin = newAdmin();
+        TestUser owner = newUser();
+        TestUser other = newUser();
+        topUp(owner, newKey(), 1000);
+        topUp(other, newKey(), 1000);
+        int entries = entryCount(owner);
+
+        assertThat(lockWallet(admin, owner).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        assertError(topUp(owner, newKey(), 100), HttpStatus.UNPROCESSABLE_ENTITY, "WALLET_LOCKED");
+        assertError(transfer(owner, other.username(), newKey(), 100), HttpStatus.UNPROCESSABLE_ENTITY,
+                "WALLET_LOCKED");
+        assertError(transfer(other, owner.username(), newKey(), 100), HttpStatus.UNPROCESSABLE_ENTITY,
+                "WALLET_LOCKED");
+        assertThat(login(owner).getStatusCode()).isEqualTo(HttpStatus.OK);
+        ResponseEntity<JsonNode> wallet = get("/api/wallets/" + owner.walletId(), owner.token());
+        assertThat(wallet.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(wallet.getBody().get("status").asText()).isEqualTo("LOCKED");
+        assertBalanceMatchesLedger(owner, 1000);
+        assertThat(entryCount(owner)).isEqualTo(entries);
+
+        assertThat(unlockWallet(admin, owner).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertBalanceMatchesLedger(owner, 1000);
+        assertThat(entryCount(owner)).isEqualTo(entries);
+
+        assertThat(topUp(owner, newKey(), 100).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(transfer(owner, other.username(), newKey(), 300).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(transfer(other, owner.username(), newKey(), 200).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertBalanceMatchesLedger(owner, 1000);
+        assertBalanceMatchesLedger(other, 1100);
+    }
+
+    @Test
+    void walletRefusalsAreErrorsAndAuditedAgainstTheOwner() {
+        TestUser admin = newAdmin();
+        TestUser user = newUser();
+        TestUser owner = newUser();
+        long adminId = userId(admin);
+        long ownerId = userId(owner);
+
+        assertError(post("/api/admin/wallets/" + owner.walletId() + "/lock", user.token(), null, REASON),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED");
+        assertError(post("/api/admin/wallets/" + owner.walletId() + "/unlock", user.token(), null, REASON),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED");
+        assertError(lockWallet(admin, admin), HttpStatus.UNPROCESSABLE_ENTITY, "ADMIN_TARGET");
+        assertError(post("/api/admin/wallets/" + UUID.randomUUID() + "/lock", admin.token(), null, REASON),
+                HttpStatus.NOT_FOUND, "NOT_FOUND");
+        lockWallet(admin, owner);
+        assertError(lockWallet(admin, owner), HttpStatus.CONFLICT, "STATE_UNCHANGED");
+        unlockWallet(admin, owner);
+
+        String reason = "Owner reported the phone stolen";
+        assertThat(adminEvents(adminId)).containsExactly(
+                "WALLET_LOCK|FAILURE|" + adminId + "|" + reason,
+                "WALLET_LOCK|FAILURE|null|" + reason,
+                "WALLET_LOCK|SUCCESS|" + ownerId + "|" + reason,
+                "WALLET_LOCK|FAILURE|" + ownerId + "|" + reason,
+                "WALLET_UNLOCK|SUCCESS|" + ownerId + "|" + reason);
+        assertThat(adminEvents(userId(user))).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT status FROM wallets WHERE public_id = ?::uuid", String.class,
+                admin.walletId())).isEqualTo("ACTIVE");
+    }
+
     // No API creates admins, so the role is set through the owner connection
     private TestUser newAdmin() {
         TestUser admin = newUser();
@@ -176,6 +242,14 @@ class AdminLockIntegrationTest extends MoneyTestSupport {
 
     private ResponseEntity<JsonNode> unlockUser(TestUser admin, TestUser target, String body) {
         return post("/api/admin/users/" + userId(target) + "/unlock", admin.token(), null, body);
+    }
+
+    private ResponseEntity<JsonNode> lockWallet(TestUser admin, TestUser owner) {
+        return post("/api/admin/wallets/" + owner.walletId() + "/lock", admin.token(), null, REASON);
+    }
+
+    private ResponseEntity<JsonNode> unlockWallet(TestUser admin, TestUser owner) {
+        return post("/api/admin/wallets/" + owner.walletId() + "/unlock", admin.token(), null, REASON);
     }
 
     private ResponseEntity<JsonNode> login(TestUser user) {

@@ -81,6 +81,24 @@ public class Wallet {
         balance = balance.subtract(amount);
     }
 
+    /** Stops money moving in or out. Call only on a wallet locked for update. */
+    public void lock() {
+        changeStatus(WalletStatus.LOCKED, "The wallet is already locked");
+    }
+
+    /** Lets money move again. Call only on a wallet locked for update. */
+    public void unlock() {
+        changeStatus(WalletStatus.ACTIVE, "The wallet is not locked");
+    }
+
+    // Refused rather than ignored, so the audit log never records a change that did not happen
+    private void changeStatus(WalletStatus target, String alreadyThere) {
+        if (status == target) {
+            throw new ApiException(ErrorCode.STATE_UNCHANGED, alreadyThere);
+        }
+        status = target;
+    }
+
     private void requireMovable(BigDecimal amount) {
         // Callers validate input first; reaching this with a bad amount is a bug
         if (amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 0) {
