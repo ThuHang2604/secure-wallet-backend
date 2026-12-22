@@ -103,10 +103,11 @@ public class AuthServiceImpl implements AuthService {
         }
 
         RefreshTokens.Issued refreshToken = transaction.execute(status -> {
-            // The password may have changed since it was checked above. That change revokes the
-            // sessions it finds, so one started after it with the old password would survive
+            // The password may have changed, or the account been locked, since the checks above.
+            // Both revoke the sessions they find, so one started after them would survive
             User current = userRepository.lockById(user.getId()).orElseThrow();
-            if (!current.getPasswordHash().equals(user.getPasswordHash())) {
+            if (!current.getPasswordHash().equals(user.getPasswordHash())
+                    || !Boolean.TRUE.equals(current.getIsActive())) {
                 return null;
             }
             auditLog.success(AuditAction.LOGIN, user.getId());
