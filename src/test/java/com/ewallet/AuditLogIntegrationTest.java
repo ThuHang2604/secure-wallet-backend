@@ -7,15 +7,24 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 
+import com.ewallet.entity.AuditAction;
+import com.ewallet.service.AuditLog;
+import com.ewallet.web.RequestIdFilter;
+
 class AuditLogIntegrationTest extends MoneyTestSupport {
 
     private static final String PASSWORD = "audit-test-password";
+
+    @Autowired
+    private AuditLog auditLog;
 
     @Test
     void registrationAndLoginAreRecordedUnderTheRequestId() {
@@ -110,7 +119,37 @@ class AuditLogIntegrationTest extends MoneyTestSupport {
         assertThat(jdbc.queryForList("SELECT column_name FROM information_schema.columns "
                 + "WHERE table_name = 'audit_events'", String.class)).containsExactlyInAnyOrder(
                         "id", "actor_user_id", "action", "outcome", "request_id",
-                        "transaction_reference", "created_at");
+                        "transaction_reference", "created_at", "target_user_id", "reason");
+    }
+
+    @Test
+    void adminActionsKeepTheirTargetAndReason() {
+        long admin = userId(newUser().username());
+        long target = userId(newUser().username());
+
+        MDC.put(RequestIdFilter.ATTRIBUTE, "req-admin");
+        try {
+            auditLog.adminSuccess(AuditAction.USER_LOCK, admin, target, "Reported stolen");
+            auditLog.adminFailure(AuditAction.WALLET_LOCK, admin, null, "No such user");
+        } finally {
+            MDC.remove(RequestIdFilter.ATTRIBUTE);
+        }
+
+        assertThat(jdbc.queryForList("SELECT concat_ws('|', action, outcome, actor_user_id, "
+                + "coalesce(target_user_id::text, 'null'), reason) FROM audit_events "
+                + "WHERE request_id = 'req-admin' ORDER BY id", String.class))
+                .containsExactly("USER_LOCK|SUCCESS|" + admin + "|" + target + "|Reported stolen",
+                        "WALLET_LOCK|FAILURE|" + admin + "|null|No such user");
+    }
+
+    @Test
+    void theDatabaseRequiresAReasonAndATargetOfAdminActionsOnly() {
+        long user = userId(newUser().username());
+
+        assertRefused("USER_LOCK", user, null, "audit_events_reason_check");
+        assertRefused("LOGIN", null, "why", "audit_events_reason_check");
+        assertRefused("USER_UNLOCK", null, "why", "audit_events_target_check");
+        assertRefused("LOGIN", user, null, "audit_events_target_check");
     }
 
     @Test
@@ -123,6 +162,14 @@ class AuditLogIntegrationTest extends MoneyTestSupport {
                     .isInstanceOf(DataIntegrityViolationException.class)
                     .hasMessageContaining("append-only");
         }
+    }
+
+    private void assertRefused(String action, Long target, String reason, String constraint) {
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO audit_events "
+                + "(action, outcome, request_id, target_user_id, reason, created_at) "
+                + "VALUES (?, 'SUCCESS', 'req-refused', ?, ?, now())", action, target, reason))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining(constraint);
     }
 
     private void send(String path, String requestId, Map<String, String> body) {

@@ -58,7 +58,8 @@ class DatabaseRoleIntegrationTest {
                 + "AND privilege_type = 'UPDATE'", String.class))
                 .containsExactlyInAnyOrder("wallets.balance", "wallets.status", "wallets.version",
                         "wallets.updated_at", "refresh_token_families.revoked_at", "refresh_tokens.used_at",
-                        "users.display_name", "users.password_hash", "users.updated_at");
+                        "users.display_name", "users.password_hash", "users.updated_at",
+                        "users.is_active");
     }
 
     @Test
@@ -89,7 +90,6 @@ class DatabaseRoleIntegrationTest {
         assertDenied("UPDATE users SET role = 'ADMIN'");
         assertDenied("UPDATE users SET email = 'x@example.com'");
         assertDenied("UPDATE users SET username = 'x'");
-        assertDenied("UPDATE users SET is_active = true");
         assertDenied("UPDATE transactions SET amount = 1");
         assertDenied("UPDATE wallets SET user_id = 1");
         assertDenied("DELETE FROM wallets");

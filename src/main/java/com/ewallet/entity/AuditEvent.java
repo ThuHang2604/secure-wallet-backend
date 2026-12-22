@@ -38,6 +38,13 @@ public class AuditEvent {
     @Column(updatable = false, length = 32)
     private String transactionReference;
 
+    // These two are set for admin actions only
+    @Column(updatable = false)
+    private Long targetUserId;
+
+    @Column(updatable = false, length = 200)
+    private String reason;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -50,6 +57,14 @@ public class AuditEvent {
         event.actorUserId = actorUserId;
         event.requestId = requestId;
         event.transactionReference = transactionReference;
+        return event;
+    }
+
+    public static AuditEvent ofAdmin(AuditAction action, AuditOutcome outcome, Long actorUserId, String requestId,
+            Long targetUserId, String reason) {
+        AuditEvent event = of(action, outcome, actorUserId, requestId, null);
+        event.targetUserId = targetUserId;
+        event.reason = reason;
         return event;
     }
 }
