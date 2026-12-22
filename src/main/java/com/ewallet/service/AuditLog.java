@@ -39,12 +39,17 @@ public class AuditLog {
      * caller already has an error to report.
      */
     public void failure(AuditAction action, Long actorUserId) {
-        try {
-            save(action, AuditOutcome.FAILURE, actorUserId, null);
-        } catch (RuntimeException e) {
-            // The type only: database messages can quote data
-            log.error("Could not record a failed {}: {}", action, e.getClass().getSimpleName());
-        }
+        neverThrowing(action, () -> save(action, AuditOutcome.FAILURE, actorUserId, null));
+    }
+
+    /** An admin's action on a user. Joins the caller's transaction, like {@link #success}. */
+    public void adminSuccess(AuditAction action, Long actorUserId, Long targetUserId, String reason) {
+        saveAdmin(action, AuditOutcome.SUCCESS, actorUserId, targetUserId, reason);
+    }
+
+    /** A refused admin action; the target is null if none was found. Same rules as {@link #failure}. */
+    public void adminFailure(AuditAction action, Long actorUserId, Long targetUserId, String reason) {
+        neverThrowing(action, () -> saveAdmin(action, AuditOutcome.FAILURE, actorUserId, targetUserId, reason));
     }
 
     /** Runs a transactional operation and records a failure once it has rolled back. */
@@ -55,6 +60,21 @@ public class AuditLog {
             failure(action, users.findByEmail(actorEmail).map(User::getId).orElse(null));
             throw e;
         }
+    }
+
+    private void neverThrowing(AuditAction action, Runnable write) {
+        try {
+            write.run();
+        } catch (RuntimeException e) {
+            // The type only: database messages can quote data
+            log.error("Could not record a failed {}: {}", action, e.getClass().getSimpleName());
+        }
+    }
+
+    private void saveAdmin(AuditAction action, AuditOutcome outcome, Long actorUserId, Long targetUserId,
+            String reason) {
+        events.save(AuditEvent.ofAdmin(action, outcome, actorUserId, MDC.get(RequestIdFilter.ATTRIBUTE),
+                targetUserId, reason));
     }
 
     private void save(AuditAction action, AuditOutcome outcome, Long actorUserId, String transactionReference) {

@@ -8,5 +8,10 @@ public enum AuditAction {
     LOGOUT,
     /** A used refresh token was presented again. */
     REFRESH_REUSE,
-    PASSWORD_CHANGE
+    PASSWORD_CHANGE,
+    // By an admin, on another user
+    USER_LOCK,
+    USER_UNLOCK,
+    WALLET_LOCK,
+    WALLET_UNLOCK
 }

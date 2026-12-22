@@ -3,16 +3,22 @@ package com.ewallet.service.impl;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionOperations;
 
+import com.ewallet.dto.auth.LoginRequest;
 import com.ewallet.dto.auth.RegisterRequest;
 import com.ewallet.entity.User;
 import com.ewallet.exception.ConflictException;
+import com.ewallet.exception.InvalidCredentialsException;
 import com.ewallet.repository.UserRepository;
 import com.ewallet.repository.WalletRepository;
 import com.ewallet.service.AuditLog;
@@ -22,9 +28,11 @@ import com.ewallet.service.RefreshTokens;
 class AuthServiceImplTest {
 
     private final UserRepository users = mock(UserRepository.class);
-    private final AuthServiceImpl service = new AuthServiceImpl(users, mock(PasswordEncoder.class),
+    private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+    private final RefreshTokens refreshTokens = mock(RefreshTokens.class);
+    private final AuthServiceImpl service = new AuthServiceImpl(users, passwordEncoder,
             mock(JwtService.class), mock(WalletRepository.class), TransactionOperations.withoutTransaction(),
-            mock(AuditLog.class), mock(RefreshTokens.class));
+            mock(AuditLog.class), refreshTokens);
 
     @Test
     void duplicateInsertedByAConcurrentRequestIsAConflict() {
@@ -37,5 +45,21 @@ class AuthServiceImplTest {
         when(users.save(any(User.class))).thenThrow(new DataIntegrityViolationException("unique"));
 
         assertThatThrownBy(() -> service.register(request)).isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void anAccountLockedDuringLoginGetsNoSession() {
+        LoginRequest request = new LoginRequest();
+        request.setEmail("finn@example.com");
+        request.setPassword("integration-test-pw");
+        // Active when first read, locked by the time its row is locked
+        User active = User.builder().id(7L).email("finn@example.com").passwordHash("hash").isActive(true).build();
+        User locked = User.builder().id(7L).email("finn@example.com").passwordHash("hash").isActive(false).build();
+        when(users.findByEmail("finn@example.com")).thenReturn(Optional.of(active));
+        when(users.lockById(7L)).thenReturn(Optional.of(locked));
+        when(passwordEncoder.matches("integration-test-pw", "hash")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.login(request)).isInstanceOf(InvalidCredentialsException.class);
+        verify(refreshTokens, never()).start(any());
     }
 }

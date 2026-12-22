@@ -31,7 +31,7 @@ class OpenApiDocsIntegrationTest {
                 "ACCESS_DENIED", "NOT_FOUND", "METHOD_NOT_ALLOWED", "NOT_ACCEPTABLE", "CONFLICT",
                 "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR", "IDEMPOTENCY_CONFLICT", "WALLET_LOCKED",
                 "LIMIT_EXCEEDED", "DAILY_LIMIT_EXCEEDED", "INSUFFICIENT_FUNDS", "RECIPIENT_NOT_FOUND", "SAME_WALLET",
-                "CURRENCY_MISMATCH", "RATE_LIMITED");
+                "CURRENCY_MISMATCH", "RATE_LIMITED", "ADMIN_TARGET", "STATE_UNCHANGED");
     }
 
     @Test
@@ -47,6 +47,12 @@ class OpenApiDocsIntegrationTest {
         assertStatuses(docs, "/paths/~1api~1users~1me/patch", "200", "400", "401", "415", "500");
         assertStatuses(docs, "/paths/~1api~1users~1me~1password/patch", "204", "400", "401", "415", "429", "500");
         assertStatuses(docs, "/paths/~1api~1admin~1dashboard/get", "200", "401", "403", "500");
+        for (String action : new String[] { "lock", "unlock" }) {
+            assertStatuses(docs, "/paths/~1api~1admin~1users~1{id}~1" + action + "/post",
+                    "204", "400", "401", "403", "404", "409", "415", "422", "500");
+            assertStatuses(docs, "/paths/~1api~1admin~1wallets~1{walletId}~1" + action + "/post",
+                    "204", "400", "401", "403", "404", "409", "415", "422", "500");
+        }
         assertStatuses(docs, "/paths/~1api~1wallets/get", "200", "401", "500");
         assertStatuses(docs, "/paths/~1api~1wallets~1{publicId}/get", "200", "400", "401", "404", "500");
         assertStatuses(docs, "/paths/~1api~1wallets~1{publicId}~1top-ups/post",

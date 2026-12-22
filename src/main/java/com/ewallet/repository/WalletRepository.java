@@ -24,6 +24,10 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
     @Query(value = "SELECT * FROM wallets WHERE id = :id FOR UPDATE", nativeQuery = true)
     Optional<Wallet> lockById(@Param("id") Long id);
 
+    // The id only, so that lockById reads the row fresh rather than finding it already loaded
+    @Query("select w.id from Wallet w where w.publicId = :publicId")
+    Optional<Long> findIdByPublicId(@Param("publicId") UUID publicId);
+
     @Query("select w.id from Wallet w where w.publicId = :publicId and w.user.email = :email")
     Optional<Long> findIdByPublicIdAndUserEmail(@Param("publicId") UUID publicId, @Param("email") String email);
 
