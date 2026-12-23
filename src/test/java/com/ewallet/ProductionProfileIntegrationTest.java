@@ -16,6 +16,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.ewallet.security.ProxySecretFilter;
 import com.fasterxml.jackson.databind.JsonNode;
 
 // The connection itself comes from TestcontainersConfig; these only satisfy ProductionChecks
@@ -23,10 +24,16 @@ import com.fasterxml.jackson.databind.JsonNode;
         "DB_URL=jdbc:postgresql://unused/unused?logServerErrorDetail=false",
         "DB_PASSWORD=unused",
         "DB_APP_PASSWORD=unused",
-        "JWT_SECRET=${random.uuid}${random.uuid}" })
+        "JWT_SECRET=${random.uuid}${random.uuid}",
+        "PROXY_SECRET=" + ProductionProfileIntegrationTest.PROXY_SECRET })
 @ActiveProfiles("prod")
 @Import(TestcontainersConfig.class)
 class ProductionProfileIntegrationTest {
+
+    static final String PROXY_SECRET = "integration-test-proxy-secret";
+
+    private static final Map<String, String> CREDENTIALS = Map.of("email", "prod@example.com", "password",
+            "integration-test-pw");
 
     @Autowired
     private TestRestTemplate rest;
@@ -72,19 +79,50 @@ class ProductionProfileIntegrationTest {
         assertThat(login().getHeaders().getFirst(HttpHeaders.SET_COOKIE)).contains("Secure", "HttpOnly");
     }
 
+    @Test
+    void aRequestThatWentAroundTheProxyIsRefused() {
+        String token = accessToken(); // so that only the proxy secret can be the reason
+
+        for (String secret : new String[] { null, "", "wrong", PROXY_SECRET + "x" }) {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(token);
+            headers.set("X-Forwarded-For", "198.51.100.7");
+            if (secret != null) {
+                headers.set(ProxySecretFilter.HEADER, secret);
+            }
+
+            assertThat(rest.exchange("/api/auth/me", HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class)
+                    .getBody().get("code").asText()).as("secret: " + secret).isEqualTo("ACCESS_DENIED");
+            assertThat(rest.exchange("/api/auth/login", HttpMethod.POST, new HttpEntity<>(CREDENTIALS, headers),
+                    JsonNode.class).getStatusCode().value()).as("secret: " + secret).isEqualTo(403);
+        }
+        assertThat(get("/api/auth/me", token).getStatusCode().value()).isEqualTo(200);
+    }
+
+    @Test
+    void theHostCanCheckHealthWithoutTheProxy() {
+        assertThat(rest.getForEntity("/actuator/health", String.class).getStatusCode().value()).isEqualTo(200);
+    }
+
     private String accessToken() {
-        rest.postForEntity("/api/auth/register", Map.of("username", "prod-user", "email", "prod@example.com",
-                "password", "integration-test-pw"), String.class);
+        rest.postForEntity("/api/auth/register", throughProxy(Map.of("username", "prod-user", "email",
+                "prod@example.com", "password", "integration-test-pw")), String.class);
         return login().getBody().get("token").asText();
     }
 
     private ResponseEntity<JsonNode> login() {
-        return rest.postForEntity("/api/auth/login",
-                Map.of("email", "prod@example.com", "password", "integration-test-pw"), JsonNode.class);
+        return rest.postForEntity("/api/auth/login", throughProxy(CREDENTIALS), JsonNode.class);
+    }
+
+    private static HttpEntity<Map<String, String>> throughProxy(Map<String, String> body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(ProxySecretFilter.HEADER, PROXY_SECRET);
+        return new HttpEntity<>(body, headers);
     }
 
     private ResponseEntity<String> get(String path, String token) {
         HttpHeaders headers = new HttpHeaders();
+        headers.set(ProxySecretFilter.HEADER, PROXY_SECRET);
         if (token != null) {
             headers.setBearerAuth(token);
         }

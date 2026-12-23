@@ -13,6 +13,7 @@ class ProductionChecksTest {
                     "DB_PASSWORD=owner-secret",
                     "DB_APP_PASSWORD=app-secret",
                     "JWT_SECRET=signing-secret",
+                    "PROXY_SECRET=proxy-secret",
                     "app.refresh-token.cookie-secure=true")
             .withUserConfiguration(ProductionChecks.class);
 
@@ -24,7 +25,8 @@ class ProductionChecksTest {
     @Test
     void startupFailsWithoutEachRequiredSetting() {
         // Empty rather than absent, so that a variable on this machine cannot fill it in
-        for (String name : new String[] { "DB_URL", "DB_PASSWORD", "DB_APP_PASSWORD", "JWT_SECRET" }) {
+        for (String name : new String[] { "DB_URL", "DB_PASSWORD", "DB_APP_PASSWORD", "JWT_SECRET",
+                "PROXY_SECRET" }) {
             runner.withPropertyValues(name + "=").run(context -> assertThat(context).getFailure()
                     .hasStackTraceContaining("The prod profile requires " + name));
         }

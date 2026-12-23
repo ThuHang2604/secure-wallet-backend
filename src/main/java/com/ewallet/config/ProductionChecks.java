@@ -14,7 +14,8 @@ import org.springframework.core.env.Environment;
 @Profile("prod")
 public class ProductionChecks {
 
-    private static final List<String> REQUIRED = List.of("DB_URL", "DB_PASSWORD", "DB_APP_PASSWORD", "JWT_SECRET");
+    private static final List<String> REQUIRED = List.of("DB_URL", "DB_PASSWORD", "DB_APP_PASSWORD", "JWT_SECRET",
+            "PROXY_SECRET");
 
     // Static and a post-processor, so it runs before any other bean is created
     @Bean

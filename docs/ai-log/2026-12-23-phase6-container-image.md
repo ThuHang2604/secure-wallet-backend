@@ -33,5 +33,5 @@ Branch: `claude/project-thread-fnaq89`
 ## Open issues
 
 - OWASP A03:2025 (Software Supply Chain Failures): the base images are pinned by digest but have not been scanned for vulnerabilities.
-- OWASP API4:2023 (Unrestricted Resource Consumption): with forwarded headers trusted, a client that calls the backend directly may be able to choose its own address and avoid the per-IP limits. To be checked on Render. The per-account login limit does not depend on the address.
+- OWASP API4:2023 (Unrestricted Resource Consumption): with forwarded headers trusted, a client that calls the backend directly may be able to choose its own address and avoid the per-IP limits. The login limit per account is affected too, because it counts per email and address. Confirmed on Render on the same day; see `2026-12-23-phase6-proxy-secret.md`.
 - Not yet deployed.
