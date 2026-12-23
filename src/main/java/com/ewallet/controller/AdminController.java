@@ -5,9 +5,11 @@ import java.util.UUID;
 import com.ewallet.config.ApiErrors;
 import com.ewallet.dto.ErrorCode;
 import com.ewallet.dto.admin.AdminActionRequest;
+import com.ewallet.dto.admin.AdminUserPage;
 import com.ewallet.service.AdminService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -36,6 +39,26 @@ public class AdminController {
     @ApiErrors({ ErrorCode.UNAUTHENTICATED, ErrorCode.ACCESS_DENIED })
     public String getAdminDashboard() {
         return "Admin Dashboard";
+    }
+
+    @GetMapping("/users")
+    @Operation(summary = "List and search user accounts (ADMIN role only)",
+            description = "Highest id first. Gives the user id and wallet id that the lock and unlock endpoints "
+                    + "take. The list includes admin accounts, which cannot be locked.")
+    @ApiResponse(responseCode = "200", description = "One page",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = AdminUserPage.class)))
+    @ApiErrors({ ErrorCode.VALIDATION_ERROR, ErrorCode.BAD_REQUEST, ErrorCode.UNAUTHENTICATED,
+            ErrorCode.ACCESS_DENIED })
+    public AdminUserPage listUsers(
+            @Parameter(description = "Part of the username or email, ignoring case. Leading and trailing spaces "
+                    + "are ignored; empty lists everyone", schema = @Schema(type = "string", maxLength = 254,
+                    defaultValue = "")) @RequestParam(defaultValue = "") String query,
+            @Parameter(description = "Starts at 0", schema = @Schema(type = "integer", minimum = "0",
+                    defaultValue = "0")) @RequestParam(defaultValue = "0") int page,
+            @Parameter(schema = @Schema(type = "integer", minimum = "1", maximum = "50", defaultValue = "20"))
+            @RequestParam(defaultValue = "20") int size) {
+        return adminService.listUsers(query, page, size);
     }
 
     @PostMapping("/users/{id}/lock")

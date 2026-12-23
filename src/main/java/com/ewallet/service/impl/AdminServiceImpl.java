@@ -5,11 +5,16 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
 import com.ewallet.dto.ErrorCode;
+import com.ewallet.dto.admin.AdminUserItem;
+import com.ewallet.dto.admin.AdminUserPage;
 import com.ewallet.entity.AuditAction;
 import com.ewallet.entity.Role;
 import com.ewallet.entity.User;
@@ -33,6 +38,27 @@ public class AdminServiceImpl implements AdminService {
     private final TransactionOperations transaction;
     private final AuditLog auditLog;
     private final RefreshTokens refreshTokens;
+
+    // An email address is at most 254 characters, so a longer query can match nothing
+    private static final int MAX_QUERY_LENGTH = 254;
+    private static final Pattern CONTROL_CHARACTER = Pattern.compile("\\p{Cc}");
+
+    // The query is never logged: it can be an email address
+    @Override
+    public AdminUserPage listUsers(String query, int page, int size) {
+        PageRequest pageRequest = Paging.of(page, size);
+        String text = query.strip();
+        if (text.length() > MAX_QUERY_LENGTH) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR,
+                    "query must be at most " + MAX_QUERY_LENGTH + " characters");
+        }
+        // PostgreSQL cannot store NUL, so it would otherwise fail inside the database as a 500
+        if (CONTROL_CHARACTER.matcher(text).find()) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "query must not contain control characters");
+        }
+        Page<AdminUserItem> result = users.searchForAdmin(text, pageRequest);
+        return new AdminUserPage(result.getContent(), page, size, result.getTotalElements(), result.getTotalPages());
+    }
 
     @Override
     public void lockUser(String adminEmail, Long userId, String reason) {

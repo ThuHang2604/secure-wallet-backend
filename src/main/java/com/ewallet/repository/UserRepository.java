@@ -1,6 +1,9 @@
 package com.ewallet.repository;
 
+import com.ewallet.dto.admin.AdminUserItem;
 import com.ewallet.entity.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -30,4 +33,17 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :id")
     Optional<User> lockById(@Param("id") Long id);
+
+    // locate rather than LIKE, so % and _ in the search text match only themselves. An empty query is
+    // found at position 1 of every value, so it lists everyone. Left join: an account without a wallet
+    // must still be visible to an admin
+    @Query(value = "select new com.ewallet.dto.admin.AdminUserItem(u.id, u.username, u.email, u.displayName, "
+            + "u.role, u.isActive, u.createdAt, w.publicId, w.status) "
+            + "from User u left join Wallet w on w.user = u "
+            + "where locate(lower(:query), lower(u.username)) > 0 or locate(lower(:query), lower(u.email)) > 0 "
+            + "order by u.id desc",
+            countQuery = "select count(u) from User u "
+                    + "where locate(lower(:query), lower(u.username)) > 0 "
+                    + "or locate(lower(:query), lower(u.email)) > 0")
+    Page<AdminUserItem> searchForAdmin(@Param("query") String query, Pageable pageable);
 }
