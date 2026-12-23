@@ -17,6 +17,109 @@
         ],
         "type" : "object"
       },
+      "AdminUserItem" : {
+        "properties" : {
+          "active" : {
+            "description" : "false while the account is locked",
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "displayName" : {
+            "description" : "null until the user chooses one",
+            "example" : "Nguyễn Thị Minh Khai",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "description" : "The id the user lock and unlock endpoints take",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "role" : {
+            "description" : "Only accounts with role USER can be locked",
+            "enum" : [
+              "USER",
+              "ADMIN"
+            ],
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "walletId" : {
+            "description" : "The id the wallet lock and unlock endpoints take; null if the account has no wallet",
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "walletStatus" : {
+            "description" : "null if the account has no wallet",
+            "enum" : [
+              "ACTIVE",
+              "LOCKED"
+            ],
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "active",
+          "createdAt",
+          "email",
+          "id",
+          "role",
+          "username"
+        ],
+        "type" : "object"
+      },
+      "AdminUserPage" : {
+        "properties" : {
+          "items" : {
+            "description" : "Highest id first",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminUserItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "description" : "Starts at 0",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "ApiErrorResponse" : {
         "description" : "The body of every error response",
         "properties" : {
@@ -552,6 +655,102 @@
           }
         },
         "summary" : "Admin dashboard (ADMIN role only)",
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/api/admin/users" : {
+      "get" : {
+        "description" : "Highest id first. Gives the user id and wallet id that the lock and unlock endpoints take. The list includes admin accounts, which cannot be locked.",
+        "operationId" : "listUsers",
+        "parameters" : [
+          {
+            "description" : "Part of the username or email, ignoring case. Leading and trailing spaces are ignored; empty lists everyone",
+            "in" : "query",
+            "name" : "query",
+            "required" : false,
+            "schema" : {
+              "maxLength" : 254,
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Starts at 0",
+            "in" : "query",
+            "name" : "page",
+            "required" : false,
+            "schema" : {
+              "default" : 0,
+              "minimum" : 0,
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "size",
+            "required" : false,
+            "schema" : {
+              "default" : 20,
+              "maximum" : 50,
+              "minimum" : 1,
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminUserPage"
+                }
+              }
+            },
+            "description" : "One page"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`BAD_REQUEST`: The request cannot be processed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ACCESS_DENIED`: The account's role, or the browser origin, is not allowed to do this"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "List and search user accounts (ADMIN role only)",
         "tags" : [
           "admin-controller"
         ]

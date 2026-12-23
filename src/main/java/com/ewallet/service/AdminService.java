@@ -2,11 +2,20 @@ package com.ewallet.service;
 
 import java.util.UUID;
 
+import com.ewallet.dto.admin.AdminUserPage;
+
 /**
  * What admins do to other users' accounts. The admin's email always comes from the access token. Every
  * change and every refusal past validation is audited with the reason.
  */
 public interface AdminService {
+    /**
+     * Reads are not audited.
+     *
+     * @param query part of the username or email, ignoring case; empty lists everyone
+     */
+    AdminUserPage listUsers(String query, int page, int size);
+
     /** Also ends all of the user's sessions. */
     void lockUser(String adminEmail, Long userId, String reason);
 

@@ -8,8 +8,6 @@ import com.ewallet.entity.TransactionType;
 
 public interface TransactionHistoryService {
 
-    int MAX_PAGE_SIZE = 50;
-
     /** @param type only this type, or every type if null */
     TransactionPage list(String ownerEmail, TransactionType type, int page, int size);
 
