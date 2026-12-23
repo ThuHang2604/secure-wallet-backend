@@ -59,6 +59,7 @@ class AdminLockIntegrationTest extends MoneyTestSupport {
         assertThat(unlockUser(admin, target, REASON).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
 
         assertError(refresh(targetCookie), HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED");
+        assertError(get("/api/wallets", target.token()), HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED");
         assertThat(login(target).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 

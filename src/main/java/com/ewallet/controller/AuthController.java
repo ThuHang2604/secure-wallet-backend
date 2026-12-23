@@ -89,7 +89,7 @@ public class AuthController {
 
     @PostMapping("/logout")
     @Operation(summary = "End the session", description = "Takes the " + RefreshCookie.NAME + " cookie and clears "
-            + "it. Succeeds even with no session. Access tokens already issued work until they expire.")
+            + "it. Succeeds even with no session. The session's access tokens stop working at once.")
     @SecurityRequirements // the cookie is the credential
     @ApiResponse(responseCode = "204", description = "Logged out")
     @ApiErrors(ErrorCode.ACCESS_DENIED)

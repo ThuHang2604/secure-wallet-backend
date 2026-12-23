@@ -1120,7 +1120,7 @@
     },
     "/api/auth/logout" : {
       "post" : {
-        "description" : "Takes the refresh_token cookie and clears it. Succeeds even with no session. Access tokens already issued work until they expire.",
+        "description" : "Takes the refresh_token cookie and clears it. Succeeds even with no session. The session's access tokens stop working at once.",
         "operationId" : "logout",
         "responses" : {
           "204" : {
@@ -1775,7 +1775,7 @@
     },
     "/api/users/me/password" : {
       "patch" : {
-        "description" : "This session stays; every other session can no longer refresh, though access tokens it already has work until they expire. A wrong current password is INVALID_CREDENTIALS, which does not mean this session has ended.",
+        "description" : "This session stays; every other session ends at once, its access tokens included. A wrong current password is INVALID_CREDENTIALS, which does not mean this session has ended.",
         "operationId" : "changePassword",
         "requestBody" : {
           "content" : {

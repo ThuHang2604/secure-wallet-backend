@@ -66,8 +66,8 @@ class PasswordChangeIntegrationTest extends MoneyTestSupport {
         assertError(refresh(phone.refreshToken()), HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED");
         assertError(refresh(laptop.refreshToken()), HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED");
         assertThat(refresh(current.refreshToken()).getStatusCode()).isEqualTo(HttpStatus.OK);
-        // The known limit: an access token already issued lasts until it expires
-        assertThat(get("/api/users/me", phone.accessToken()).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertError(get("/api/users/me", phone.accessToken()), HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED");
+        assertThat(get("/api/users/me", current.accessToken()).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     @Test
@@ -84,13 +84,14 @@ class PasswordChangeIntegrationTest extends MoneyTestSupport {
     }
 
     @Test
-    void aTokenThatNamesNoSessionEndsThemAll() {
+    void aTokenThatNamesNoSessionIsRefused() {
         Login session = login();
 
-        // As issued before this change
-        assertThat(change(tokenWithoutSession(), OLD, NEW).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        // As issued before access tokens named their session
+        assertError(change(tokenWithoutSession(), OLD, NEW), HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED");
 
-        assertError(refresh(session.refreshToken()), HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED");
+        assertThat(refresh(session.refreshToken()).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(tryLogin(OLD).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     @Test

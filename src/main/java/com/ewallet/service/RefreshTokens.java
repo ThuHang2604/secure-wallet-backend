@@ -98,6 +98,13 @@ public class RefreshTokens {
         families.revokeAllExcept(userId, keep, clock.instant());
     }
 
+    /** Whether the session an access token names is still open and belongs to that user. */
+    // Its own transaction: the authentication filter runs outside any
+    @Transactional(readOnly = true)
+    public boolean isOpen(UUID sessionId, String email) {
+        return families.existsByPublicIdAndUserEmailAndRevokedAtIsNull(sessionId, email);
+    }
+
     private Optional<RefreshTokenFamily> lockFamily(String presented) {
         if (presented == null) {
             return Optional.empty();

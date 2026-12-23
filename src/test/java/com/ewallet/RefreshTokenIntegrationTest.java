@@ -70,9 +70,12 @@ class RefreshTokenIntegrationTest extends MoneyTestSupport {
     void reusingAnOldTokenEndsThatSessionAndNoOther() {
         String stolen = tokenOf(login());
         String otherDevice = tokenOf(login());
-        String current = tokenOf(refresh(stolen));
+        ResponseEntity<JsonNode> rotated = refresh(stolen);
+        String current = tokenOf(rotated);
 
         assertRefused(refresh(stolen));
+
+        assertError(get("/api/auth/me", accessTokenOf(rotated)), HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED");
 
         assertRefused(refresh(current));
         assertThat(refresh(otherDevice).getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -133,7 +136,9 @@ class RefreshTokenIntegrationTest extends MoneyTestSupport {
 
     @Test
     void logoutEndsTheSessionAndClearsTheCookie() {
-        String token = tokenOf(login());
+        ResponseEntity<JsonNode> session = login();
+        String token = tokenOf(session);
+        String otherSession = accessTokenOf(login());
 
         ResponseEntity<JsonNode> response = logout(token);
 
@@ -142,6 +147,8 @@ class RefreshTokenIntegrationTest extends MoneyTestSupport {
                 .startsWith("refresh_token=;")
                 .contains("Max-Age=0", "Path=/api/auth");
         assertRefused(refresh(token));
+        assertError(get("/api/auth/me", accessTokenOf(session)), HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED");
+        assertThat(get("/api/auth/me", otherSession).getStatusCode()).isEqualTo(HttpStatus.OK);
         // Repeating it is harmless
         assertThat(logout(token).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(sessionEvents()).containsExactly("LOGOUT SUCCESS");
@@ -205,6 +212,10 @@ class RefreshTokenIntegrationTest extends MoneyTestSupport {
         String cookie = response.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
         assertThat(cookie).as(String.valueOf(response.getBody())).startsWith("refresh_token=");
         return cookie.substring("refresh_token=".length(), cookie.indexOf(';'));
+    }
+
+    private static String accessTokenOf(ResponseEntity<JsonNode> response) {
+        return response.getBody().get("token").asText();
     }
 
     private void assertRefused(ResponseEntity<JsonNode> response) {

@@ -39,6 +39,7 @@ class AuthStatusIntegrationTest {
     // Known to the test so it can forge tokens; long enough for HS512
     private static final String SECRET = UUID.randomUUID().toString() + UUID.randomUUID();
     private static final String EMAIL = "frank@example.com";
+    private static final String OTHER_EMAIL = "frankother@example.com";
     private static final String PASSWORD = "integration-test-pw";
     private static final String ISSUER = "secure-wallet-backend";
     private static final String AUDIENCE = "secure-wallet-api";
@@ -47,6 +48,9 @@ class AuthStatusIntegrationTest {
 
     @Autowired
     private TestRestTemplate rest;
+
+    // The sid of one of frank's open sessions, so that forged tokens differ from a real one by one defect
+    private String sessionId;
 
     @DynamicPropertySource
     static void jwtSecret(DynamicPropertyRegistry registry) {
@@ -81,6 +85,11 @@ class AuthStatusIntegrationTest {
 
     @Test
     void onlyAValidHs256TokenIsAccepted() {
+        sessionId = sessionIdOf(login(EMAIL, PASSWORD));
+        rest.postForEntity("/api/auth/register",
+                Map.of("username", "frankother", "email", OTHER_EMAIL, "password", PASSWORD), String.class);
+        String othersSession = sessionIdOf(login(OTHER_EMAIL, PASSWORD));
+
         // Control: proves the tokens below are rejected for their defect and nothing else
         assertThat(me(claims().signWith(key(SECRET), Jwts.SIG.HS256).compact()).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
@@ -106,6 +115,9 @@ class AuthStatusIntegrationTest {
         rejected.put("wrong audience", sign(unaddressed().audience().add("another-api").and()));
         rejected.put("no audience", sign(unaddressed()));
         rejected.put("no expiry", sign(claims().expiration(null)));
+        rejected.put("no sid", sign(claims().claim("sid", null)));
+        rejected.put("unknown sid", sign(claims().claim("sid", UUID.randomUUID().toString())));
+        rejected.put("sid of another user's open session", sign(claims().claim("sid", othersSession)));
 
         rejected.forEach((name, token) -> assertUnauthorized(name, me(token)));
     }
@@ -119,12 +131,18 @@ class AuthStatusIntegrationTest {
         return Jwts.builder()
                 .issuer(ISSUER)
                 .subject(EMAIL)
+                .claim("sid", sessionId)
                 .issuedAt(new Date())
                 .expiration(Date.from(Instant.now().plus(Duration.ofMinutes(5))));
     }
 
     private static String sign(JwtBuilder token) {
         return token.signWith(key(SECRET), Jwts.SIG.HS256).compact();
+    }
+
+    private static String sessionIdOf(ResponseEntity<Map<String, Object>> login) {
+        return Jwts.parser().verifyWith(key(SECRET)).build()
+                .parseSignedClaims((String) login.getBody().get("token")).getPayload().get("sid", String.class);
     }
 
     private static SecretKey key(String secret) {
