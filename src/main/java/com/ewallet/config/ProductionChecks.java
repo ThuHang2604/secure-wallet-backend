@@ -39,5 +39,11 @@ public class ProductionChecks {
         if (!Binder.get(environment).bind("app.refresh-token.cookie-secure", Boolean.class).orElse(false)) {
             throw new IllegalStateException("The refresh token cookie must be Secure in the prod profile");
         }
+        // The property rather than ADMIN_PASSWORD, so that the test configuration can blank it.
+        // Unset is fine: the admin account is optional
+        String adminPassword = environment.getProperty("app.admin.password", "");
+        if (!adminPassword.isBlank() && adminPassword.length() < 16) {
+            throw new IllegalStateException("ADMIN_PASSWORD must be at least 16 characters in the prod profile");
+        }
     }
 }

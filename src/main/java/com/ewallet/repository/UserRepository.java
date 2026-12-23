@@ -1,6 +1,7 @@
 package com.ewallet.repository;
 
 import com.ewallet.dto.admin.AdminUserItem;
+import com.ewallet.entity.Role;
 import com.ewallet.entity.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +25,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByUsernameIgnoringCase(@Param("username") String username);
 
     boolean existsByEmail(String email);
+
+    boolean existsByRole(Role role);
 
     // The id only, so that lockById reads the row fresh rather than finding it already loaded
     @Query("select u.id from User u where u.email = :email")

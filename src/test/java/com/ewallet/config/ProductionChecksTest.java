@@ -2,6 +2,9 @@ package com.ewallet.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -45,8 +48,31 @@ class ProductionChecksTest {
     }
 
     @Test
+    void startupFailsWithAShortAdminPassword() {
+        String shortPassword = "fifteen-chars-x"; // 15 characters
+        runner.withPropertyValues("app.admin.password=" + shortPassword).run(context -> {
+            assertThat(context).getFailure().hasStackTraceContaining("ADMIN_PASSWORD must be at least 16");
+            assertThat(context).getFailure().satisfies(
+                    failure -> assertThat(stackTrace(failure)).doesNotContain(shortPassword));
+        });
+    }
+
+    @Test
+    void startsWithA16CharacterAdminPasswordOrNone() {
+        runner.withPropertyValues("app.admin.password=sixteen-chars-xx")
+                .run(context -> assertThat(context).hasNotFailed());
+        runner.withPropertyValues("app.admin.password=").run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
     void nothingIsRequiredOutsideProd() {
         runner.withPropertyValues("spring.profiles.active=dev", "JWT_SECRET=")
                 .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    private static String stackTrace(Throwable failure) {
+        StringWriter text = new StringWriter();
+        failure.printStackTrace(new PrintWriter(text));
+        return text.toString();
     }
 }
