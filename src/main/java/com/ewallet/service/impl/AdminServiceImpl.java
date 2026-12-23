@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
 import com.ewallet.dto.ErrorCode;
+import com.ewallet.dto.admin.AdminAuditItem;
+import com.ewallet.dto.admin.AdminAuditPage;
 import com.ewallet.dto.admin.AdminTransactionItem;
 import com.ewallet.dto.admin.AdminTransactionPage;
 import com.ewallet.dto.admin.AdminUserItem;
@@ -24,6 +26,7 @@ import com.ewallet.entity.User;
 import com.ewallet.entity.Wallet;
 import com.ewallet.exception.ApiException;
 import com.ewallet.exception.NotFoundException;
+import com.ewallet.repository.AuditEventRepository;
 import com.ewallet.repository.TransactionRepository;
 import com.ewallet.repository.UserRepository;
 import com.ewallet.repository.WalletRepository;
@@ -40,6 +43,7 @@ public class AdminServiceImpl implements AdminService {
     private final UserRepository users;
     private final WalletRepository wallets;
     private final TransactionRepository transactions;
+    private final AuditEventRepository auditEvents;
     private final TransactionOperations transaction;
     private final AuditLog auditLog;
     private final RefreshTokens refreshTokens;
@@ -84,6 +88,13 @@ public class AdminServiceImpl implements AdminService {
                 .map(AdminTransactionItem::from);
         return new AdminTransactionPage(result.getContent(), page, size, result.getTotalElements(),
                 result.getTotalPages());
+    }
+
+    @Override
+    public AdminAuditPage listAuditEvents(Long userId, AuditAction action, int page, int size) {
+        PageRequest pageRequest = Paging.of(page, size);
+        Page<AdminAuditItem> result = auditEvents.findForAdmin(userId, action, pageRequest).map(AdminAuditItem::from);
+        return new AdminAuditPage(result.getContent(), page, size, result.getTotalElements(), result.getTotalPages());
     }
 
     @Override

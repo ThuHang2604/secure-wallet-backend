@@ -5,8 +5,10 @@ import java.util.UUID;
 import com.ewallet.config.ApiErrors;
 import com.ewallet.dto.ErrorCode;
 import com.ewallet.dto.admin.AdminActionRequest;
+import com.ewallet.dto.admin.AdminAuditPage;
 import com.ewallet.dto.admin.AdminTransactionPage;
 import com.ewallet.dto.admin.AdminUserPage;
+import com.ewallet.entity.AuditAction;
 import com.ewallet.service.AdminService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -83,6 +85,27 @@ public class AdminController {
             @Parameter(schema = @Schema(type = "integer", minimum = "1", maximum = "50", defaultValue = "20"))
             @RequestParam(defaultValue = "20") int size) {
         return adminService.listTransactions(reference, userId, page, size);
+    }
+
+    @GetMapping("/audit-logs")
+    @Operation(summary = "Read the audit log (ADMIN role only)",
+            description = "Newest first. Both filters must match; with neither, every event is listed. Read only: "
+                    + "the log cannot be changed, and reading it is not itself recorded.")
+    @ApiResponse(responseCode = "200", description = "One page",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = AdminAuditPage.class)))
+    @ApiErrors({ ErrorCode.VALIDATION_ERROR, ErrorCode.BAD_REQUEST, ErrorCode.UNAUTHENTICATED,
+            ErrorCode.ACCESS_DENIED })
+    public AdminAuditPage listAuditEvents(
+            @Parameter(description = "A user id from the user list: events that user did or that were done to "
+                    + "them. An unknown id gives an empty page", schema = @Schema(type = "integer",
+                    format = "int64")) @RequestParam(required = false) Long userId,
+            @Parameter(description = "Only this action") @RequestParam(required = false) AuditAction action,
+            @Parameter(description = "Starts at 0", schema = @Schema(type = "integer", minimum = "0",
+                    defaultValue = "0")) @RequestParam(defaultValue = "0") int page,
+            @Parameter(schema = @Schema(type = "integer", minimum = "1", maximum = "50", defaultValue = "20"))
+            @RequestParam(defaultValue = "20") int size) {
+        return adminService.listAuditEvents(userId, action, page, size);
     }
 
     @PostMapping("/users/{id}/lock")
