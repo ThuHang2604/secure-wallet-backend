@@ -7,11 +7,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
-import com.ewallet.dto.ErrorCode;
 import com.ewallet.dto.transaction.TransactionItem;
 import com.ewallet.dto.transaction.TransactionPage;
 import com.ewallet.entity.TransactionType;
-import com.ewallet.exception.ApiException;
 import com.ewallet.exception.NotFoundException;
 import com.ewallet.repository.LedgerEntryRepository;
 import com.ewallet.service.TransactionHistoryService;
@@ -25,16 +23,10 @@ public class TransactionHistoryServiceImpl implements TransactionHistoryService 
 
     @Override
     public TransactionPage list(String ownerEmail, TransactionType type, int page, int size) {
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new ApiException(ErrorCode.VALIDATION_ERROR, "size must be between 1 and " + MAX_PAGE_SIZE);
-        }
-        // The upper bound keeps page * size within what a query offset can hold
-        if (page < 0 || page > Integer.MAX_VALUE / MAX_PAGE_SIZE) {
-            throw new ApiException(ErrorCode.VALIDATION_ERROR, "page is out of range");
-        }
+        PageRequest pageRequest = Paging.of(page, size);
         Page<TransactionItem> result = ledgerEntryRepository
                 .findHistory(ownerEmail, type == null ? EnumSet.allOf(TransactionType.class) : EnumSet.of(type),
-                        PageRequest.of(page, size))
+                        pageRequest)
                 .map(TransactionItem::from);
         return new TransactionPage(result.getContent(), page, size, result.getTotalElements(), result.getTotalPages());
     }
