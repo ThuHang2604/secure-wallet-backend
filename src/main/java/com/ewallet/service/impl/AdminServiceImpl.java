@@ -1,5 +1,6 @@
 package com.ewallet.service.impl;
 
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
 import com.ewallet.dto.ErrorCode;
+import com.ewallet.dto.admin.AdminTransactionItem;
+import com.ewallet.dto.admin.AdminTransactionPage;
 import com.ewallet.dto.admin.AdminUserItem;
 import com.ewallet.dto.admin.AdminUserPage;
 import com.ewallet.entity.AuditAction;
@@ -21,6 +24,7 @@ import com.ewallet.entity.User;
 import com.ewallet.entity.Wallet;
 import com.ewallet.exception.ApiException;
 import com.ewallet.exception.NotFoundException;
+import com.ewallet.repository.TransactionRepository;
 import com.ewallet.repository.UserRepository;
 import com.ewallet.repository.WalletRepository;
 import com.ewallet.service.AdminService;
@@ -35,12 +39,14 @@ public class AdminServiceImpl implements AdminService {
 
     private final UserRepository users;
     private final WalletRepository wallets;
+    private final TransactionRepository transactions;
     private final TransactionOperations transaction;
     private final AuditLog auditLog;
     private final RefreshTokens refreshTokens;
 
     // An email address is at most 254 characters, so a longer query can match nothing
     private static final int MAX_QUERY_LENGTH = 254;
+    private static final int MAX_REFERENCE_LENGTH = 32;
     private static final Pattern CONTROL_CHARACTER = Pattern.compile("\\p{Cc}");
 
     // The query is never logged: it can be an email address
@@ -58,6 +64,26 @@ public class AdminServiceImpl implements AdminService {
         }
         Page<AdminUserItem> result = users.searchForAdmin(text, pageRequest);
         return new AdminUserPage(result.getContent(), page, size, result.getTotalElements(), result.getTotalPages());
+    }
+
+    @Override
+    public AdminTransactionPage listTransactions(String reference, Long userId, int page, int size) {
+        PageRequest pageRequest = Paging.of(page, size);
+        String code = reference == null ? "" : reference.strip();
+        // The column holds 32 characters, so a longer reference can match nothing
+        if (code.length() > MAX_REFERENCE_LENGTH) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR,
+                    "reference must be at most " + MAX_REFERENCE_LENGTH + " characters");
+        }
+        if (CONTROL_CHARACTER.matcher(code).find()) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "reference must not contain control characters");
+        }
+        // Stored references are upper case; ROOT so that a Turkish default locale cannot turn i into İ
+        String filter = code.isEmpty() ? null : code.toUpperCase(Locale.ROOT);
+        Page<AdminTransactionItem> result = transactions.findForAdmin(filter, userId, pageRequest)
+                .map(AdminTransactionItem::from);
+        return new AdminTransactionPage(result.getContent(), page, size, result.getTotalElements(),
+                result.getTotalPages());
     }
 
     @Override

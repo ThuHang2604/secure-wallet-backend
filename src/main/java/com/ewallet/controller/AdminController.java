@@ -5,6 +5,7 @@ import java.util.UUID;
 import com.ewallet.config.ApiErrors;
 import com.ewallet.dto.ErrorCode;
 import com.ewallet.dto.admin.AdminActionRequest;
+import com.ewallet.dto.admin.AdminTransactionPage;
 import com.ewallet.dto.admin.AdminUserPage;
 import com.ewallet.service.AdminService;
 
@@ -59,6 +60,29 @@ public class AdminController {
             @Parameter(schema = @Schema(type = "integer", minimum = "1", maximum = "50", defaultValue = "20"))
             @RequestParam(defaultValue = "20") int size) {
         return adminService.listUsers(query, page, size);
+    }
+
+    @GetMapping("/transactions")
+    @Operation(summary = "Look up transactions by reference or by user (ADMIN role only)",
+            description = "Newest first. Both filters must match; with neither, every transaction is listed. "
+                    + "The note users attach to a transfer is not shown.")
+    @ApiResponse(responseCode = "200", description = "One page",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = AdminTransactionPage.class)))
+    @ApiErrors({ ErrorCode.VALIDATION_ERROR, ErrorCode.BAD_REQUEST, ErrorCode.UNAUTHENTICATED,
+            ErrorCode.ACCESS_DENIED })
+    public AdminTransactionPage listTransactions(
+            @Parameter(description = "The exact reference, ignoring case. Leading and trailing spaces are ignored; "
+                    + "empty means no filter", schema = @Schema(type = "string", maxLength = 32,
+                    example = "TX9F2C41D07A6B3E58")) @RequestParam(required = false) String reference,
+            @Parameter(description = "A user id from the user list: transactions that user sent or received, "
+                    + "top-ups included. An unknown id gives an empty page", schema = @Schema(type = "integer",
+                    format = "int64")) @RequestParam(required = false) Long userId,
+            @Parameter(description = "Starts at 0", schema = @Schema(type = "integer", minimum = "0",
+                    defaultValue = "0")) @RequestParam(defaultValue = "0") int page,
+            @Parameter(schema = @Schema(type = "integer", minimum = "1", maximum = "50", defaultValue = "20"))
+            @RequestParam(defaultValue = "20") int size) {
+        return adminService.listTransactions(reference, userId, page, size);
     }
 
     @PostMapping("/users/{id}/lock")
