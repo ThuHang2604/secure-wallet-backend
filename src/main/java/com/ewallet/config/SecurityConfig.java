@@ -18,6 +18,7 @@ import org.springframework.web.filter.CorsFilter;
 
 import com.ewallet.security.ApiCors;
 import com.ewallet.security.JwtAuthenticationFilter;
+import com.ewallet.security.ProxySecretFilter;
 import com.ewallet.security.RateLimitFilter;
 import com.ewallet.security.RateLimiter;
 import com.ewallet.security.SecurityHeaders;
@@ -62,7 +63,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, RateLimiter rateLimiter,
-            RateLimitSettings rateLimits, SecurityHeaders securityHeaders) throws Exception {
+            RateLimitSettings rateLimits, SecurityHeaders securityHeaders,
+            @Value("${app.proxy-secret}") String proxySecret) throws Exception {
 
         http
                 // SecurityHeaders lists every header, so that there is one place to look
@@ -90,6 +92,8 @@ public class SecurityConfig {
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(securityExceptionHandler)
                         .accessDeniedHandler(securityExceptionHandler))
+                // First, so that nothing else runs for a request that went around the proxy
+                .addFilterBefore(new ProxySecretFilter(proxySecret, securityExceptionHandler), CorsFilter.class)
                 // Ahead of authentication: preflights carry no token, and errors need CORS headers too
                 .addFilterAt(ApiCors.filter(corsAllowedOrigins, securityExceptionHandler), CorsFilter.class)
                 .addFilterBefore(
