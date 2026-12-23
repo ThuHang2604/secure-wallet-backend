@@ -17,6 +17,144 @@
         ],
         "type" : "object"
       },
+      "AdminAuditItem" : {
+        "properties" : {
+          "action" : {
+            "enum" : [
+              "REGISTER",
+              "LOGIN",
+              "TOP_UP",
+              "TRANSFER",
+              "LOGOUT",
+              "REFRESH_REUSE",
+              "PASSWORD_CHANGE",
+              "USER_LOCK",
+              "USER_UNLOCK",
+              "WALLET_LOCK",
+              "WALLET_UNLOCK"
+            ],
+            "type" : "string"
+          },
+          "actorId" : {
+            "description" : "The user who acted, as in the user list; null when no account matched, as for a login with an unknown email or a refused registration",
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "actorUsername" : {
+            "description" : "null when actorId is null",
+            "example" : "alice",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "description" : "Higher ids are newer",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "outcome" : {
+            "enum" : [
+              "SUCCESS",
+              "FAILURE"
+            ],
+            "type" : "string"
+          },
+          "reason" : {
+            "description" : "The reason the admin gave; null for events that are not admin actions",
+            "example" : "Owner reported the phone stolen",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "requestId" : {
+            "description" : "The X-Request-Id of the request, to find its log lines",
+            "type" : "string"
+          },
+          "targetId" : {
+            "description" : "The user an admin acted on; null for events that are not admin actions, and for a refused admin action whose target was not found",
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "targetUsername" : {
+            "description" : "null when targetId is null",
+            "example" : "bob",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "transactionReference" : {
+            "description" : "Set for a successful top-up or transfer; null otherwise",
+            "example" : "TX9F2C41D07A6B3E58",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "action",
+          "actorId",
+          "actorUsername",
+          "createdAt",
+          "id",
+          "outcome",
+          "reason",
+          "requestId",
+          "targetId",
+          "targetUsername",
+          "transactionReference"
+        ],
+        "type" : "object"
+      },
+      "AdminAuditPage" : {
+        "properties" : {
+          "items" : {
+            "description" : "Newest first",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminAuditItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "description" : "Starts at 0",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "AdminTransactionItem" : {
         "properties" : {
           "amount" : {
@@ -721,19 +859,86 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
-    "/api/admin/dashboard" : {
+    "/api/admin/audit-logs" : {
       "get" : {
-        "operationId" : "getAdminDashboard",
+        "description" : "Newest first. Both filters must match; with neither, every event is listed. Read only: the log cannot be changed, and reading it is not itself recorded.",
+        "operationId" : "listAuditEvents",
+        "parameters" : [
+          {
+            "description" : "A user id from the user list: events that user did or that were done to them. An unknown id gives an empty page",
+            "in" : "query",
+            "name" : "userId",
+            "required" : false,
+            "schema" : {
+              "format" : "int64",
+              "type" : "integer"
+            }
+          },
+          {
+            "description" : "Only this action",
+            "in" : "query",
+            "name" : "action",
+            "required" : false,
+            "schema" : {
+              "enum" : [
+                "REGISTER",
+                "LOGIN",
+                "TOP_UP",
+                "TRANSFER",
+                "LOGOUT",
+                "REFRESH_REUSE",
+                "PASSWORD_CHANGE",
+                "USER_LOCK",
+                "USER_UNLOCK",
+                "WALLET_LOCK",
+                "WALLET_UNLOCK"
+              ],
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Starts at 0",
+            "in" : "query",
+            "name" : "page",
+            "required" : false,
+            "schema" : {
+              "default" : 0,
+              "minimum" : 0,
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "size",
+            "required" : false,
+            "schema" : {
+              "default" : 20,
+              "maximum" : 50,
+              "minimum" : 1,
+              "type" : "integer"
+            }
+          }
+        ],
         "responses" : {
           "200" : {
             "content" : {
-              "text/plain" : {
+              "application/json" : {
                 "schema" : {
-                  "type" : "string"
+                  "$ref" : "#/components/schemas/AdminAuditPage"
                 }
               }
             },
-            "description" : "Dashboard"
+            "description" : "One page"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`BAD_REQUEST`: The request cannot be processed"
           },
           "401" : {
             "content" : {
@@ -766,7 +971,7 @@
             "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
           }
         },
-        "summary" : "Admin dashboard (ADMIN role only)",
+        "summary" : "Read the audit log (ADMIN role only)",
         "tags" : [
           "admin-controller"
         ]

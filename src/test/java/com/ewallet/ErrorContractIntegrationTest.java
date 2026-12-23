@@ -89,8 +89,8 @@ class ErrorContractIntegrationTest {
         assertError(exchange(HttpMethod.GET, "/api/auth/me", null),
                 HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "/api/auth/me");
 
-        assertError(exchange(HttpMethod.GET, "/api/admin/dashboard", token),
-                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "/api/admin/dashboard");
+        assertError(exchange(HttpMethod.GET, "/api/admin/users", token),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "/api/admin/users");
     }
 
     @Test
