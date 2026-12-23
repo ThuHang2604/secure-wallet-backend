@@ -48,6 +48,7 @@ class OpenApiDocsIntegrationTest {
         assertStatuses(docs, "/paths/~1api~1users~1me~1password/patch", "204", "400", "401", "415", "429", "500");
         assertStatuses(docs, "/paths/~1api~1admin~1dashboard/get", "200", "401", "403", "500");
         assertStatuses(docs, "/paths/~1api~1admin~1users/get", "200", "400", "401", "403", "500");
+        assertStatuses(docs, "/paths/~1api~1admin~1transactions/get", "200", "400", "401", "403", "500");
         for (String action : new String[] { "lock", "unlock" }) {
             assertStatuses(docs, "/paths/~1api~1admin~1users~1{id}~1" + action + "/post",
                     "204", "400", "401", "403", "404", "409", "415", "422", "500");

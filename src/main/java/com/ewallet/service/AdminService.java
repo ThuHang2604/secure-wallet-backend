@@ -2,6 +2,7 @@ package com.ewallet.service;
 
 import java.util.UUID;
 
+import com.ewallet.dto.admin.AdminTransactionPage;
 import com.ewallet.dto.admin.AdminUserPage;
 
 /**
@@ -15,6 +16,14 @@ public interface AdminService {
      * @param query part of the username or email, ignoring case; empty lists everyone
      */
     AdminUserPage listUsers(String query, int page, int size);
+
+    /**
+     * Reads are not audited. Both filters must match; with neither, every transaction is listed.
+     *
+     * @param reference the exact reference, ignoring case; null or blank means no filter
+     * @param userId    a user who sent or received the money, top-ups included; null means no filter
+     */
+    AdminTransactionPage listTransactions(String reference, Long userId, int page, int size);
 
     /** Also ends all of the user's sessions. */
     void lockUser(String adminEmail, Long userId, String reason);
