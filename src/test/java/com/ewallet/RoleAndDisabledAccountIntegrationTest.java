@@ -23,7 +23,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 class RoleAndDisabledAccountIntegrationTest {
 
     private static final String PASSWORD = "integration-test-pw";
-    private static final String DASHBOARD = "/api/admin/dashboard";
+    private static final String ADMIN_USERS = "/api/admin/users";
     private static final ParameterizedTypeReference<Map<String, Object>> JSON = new ParameterizedTypeReference<>() {
     };
 
@@ -39,7 +39,7 @@ class RoleAndDisabledAccountIntegrationTest {
         String token = token("oscar");
 
         // Includes a path with no handler: the rule covers everything under /api/admin
-        for (String path : new String[] { DASHBOARD, "/api/admin/anything" }) {
+        for (String path : new String[] { ADMIN_USERS, "/api/admin/anything" }) {
             var response = get(path, token);
             assertThat(response.getStatusCode()).as(path).isEqualTo(HttpStatus.FORBIDDEN);
             assertThat(response.getBody()).as(path).contains("\"code\":\"ACCESS_DENIED\"");
@@ -47,15 +47,15 @@ class RoleAndDisabledAccountIntegrationTest {
     }
 
     @Test
-    void adminRoleCanOpenTheDashboard() {
+    void adminRoleCanListUsers() {
         register("peggy");
         // No API creates admins, so the role is set directly
         update("peggy", "role = 'ADMIN'");
 
-        var response = get(DASHBOARD, token("peggy"));
+        var response = get(ADMIN_USERS, token("peggy"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isEqualTo("Admin Dashboard");
+        assertThat(response.getBody()).contains("\"items\":[", "\"totalItems\":", "\"totalPages\":");
     }
 
     @Test

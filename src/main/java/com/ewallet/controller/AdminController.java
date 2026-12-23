@@ -35,15 +35,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminController {
     private final AdminService adminService;
 
-    @GetMapping("/dashboard")
-    @Operation(summary = "Admin dashboard (ADMIN role only)")
-    @ApiResponse(responseCode = "200", description = "Dashboard",
-            content = @Content(mediaType = "text/plain", schema = @Schema(type = "string")))
-    @ApiErrors({ ErrorCode.UNAUTHENTICATED, ErrorCode.ACCESS_DENIED })
-    public String getAdminDashboard() {
-        return "Admin Dashboard";
-    }
-
     @GetMapping("/users")
     @Operation(summary = "List and search user accounts (ADMIN role only)",
             description = "Highest id first. Gives the user id and wallet id that the lock and unlock endpoints "

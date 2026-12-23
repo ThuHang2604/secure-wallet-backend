@@ -93,7 +93,7 @@ class ProfileIntegrationTest extends MoneyTestSupport {
         assertThat(after).isEqualTo(expected);
         assertThat(account(other)).isEqualTo(otherBefore);
         assertThat(balance(user)).isZero();
-        assertThat(get("/api/admin/dashboard", user.token()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(get("/api/admin/users", user.token()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test

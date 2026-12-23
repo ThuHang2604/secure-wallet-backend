@@ -51,7 +51,7 @@ class AuthIntegrationTest {
 
         assertThat(get("/api/auth/me", null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
-        assertThat(get("/api/admin/dashboard", token).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(get("/api/admin/users", token).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
