@@ -17,6 +17,118 @@
         ],
         "type" : "object"
       },
+      "AdminTransactionItem" : {
+        "properties" : {
+          "amount" : {
+            "description" : "Whole number of dong, never negative",
+            "example" : "150000",
+            "pattern" : "^[0-9]+$",
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "description" : "Public identifier of the transaction",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "recipientId" : {
+            "description" : "The receiving user's id, as in the user list; for a top-up, the wallet owner",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "recipientUsername" : {
+            "example" : "bob",
+            "type" : "string"
+          },
+          "reference" : {
+            "description" : "Short code users quote to support",
+            "example" : "TX9F2C41D07A6B3E58",
+            "type" : "string"
+          },
+          "senderId" : {
+            "description" : "The sending user's id, as in the user list; null for a top-up",
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "senderUsername" : {
+            "description" : "null for a top-up",
+            "example" : "alice",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "enum" : [
+              "PENDING",
+              "COMPLETED",
+              "FAILED",
+              "REVERSED"
+            ],
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [
+              "TOP_UP",
+              "TRANSFER"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "createdAt",
+          "id",
+          "recipientId",
+          "recipientUsername",
+          "reference",
+          "status",
+          "type"
+        ],
+        "type" : "object"
+      },
+      "AdminTransactionPage" : {
+        "properties" : {
+          "items" : {
+            "description" : "Newest first",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminTransactionItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "description" : "Starts at 0",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "AdminUserItem" : {
         "properties" : {
           "active" : {
@@ -655,6 +767,113 @@
           }
         },
         "summary" : "Admin dashboard (ADMIN role only)",
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/api/admin/transactions" : {
+      "get" : {
+        "description" : "Newest first. Both filters must match; with neither, every transaction is listed. The note users attach to a transfer is not shown.",
+        "operationId" : "listTransactions",
+        "parameters" : [
+          {
+            "description" : "The exact reference, ignoring case. Leading and trailing spaces are ignored; empty means no filter",
+            "in" : "query",
+            "name" : "reference",
+            "required" : false,
+            "schema" : {
+              "example" : "TX9F2C41D07A6B3E58",
+              "maxLength" : 32,
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "A user id from the user list: transactions that user sent or received, top-ups included. An unknown id gives an empty page",
+            "in" : "query",
+            "name" : "userId",
+            "required" : false,
+            "schema" : {
+              "format" : "int64",
+              "type" : "integer"
+            }
+          },
+          {
+            "description" : "Starts at 0",
+            "in" : "query",
+            "name" : "page",
+            "required" : false,
+            "schema" : {
+              "default" : 0,
+              "minimum" : 0,
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "size",
+            "required" : false,
+            "schema" : {
+              "default" : 20,
+              "maximum" : 50,
+              "minimum" : 1,
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminTransactionPage"
+                }
+              }
+            },
+            "description" : "One page"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`BAD_REQUEST`: The request cannot be processed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ACCESS_DENIED`: The account's role, or the browser origin, is not allowed to do this"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "Look up transactions by reference or by user (ADMIN role only)",
         "tags" : [
           "admin-controller"
         ]
