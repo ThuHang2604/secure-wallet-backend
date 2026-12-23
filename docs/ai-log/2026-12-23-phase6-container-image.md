@@ -25,9 +25,9 @@ Branch: `claude/project-thread-fnaq89`
 
 ## Verification
 
-- The image was built and run with 0.1 CPU and 512 MB against an empty PostgreSQL 16 whose owner is not a superuser. The migrations had already been applied by an earlier start of the same jar on that database.
-- Start time: 65 seconds. The plain jar with default options took 203 seconds under the same limits.
-- In the container: health is UP, and register, login and reading the own wallet work. A request without a token gets 401.
+- The image was built and run against PostgreSQL 16 whose database owner is not a superuser. On an empty database all 10 migrations were applied.
+- Start time with 0.1 CPU and 512 MB, migrations already applied: 65 seconds. The plain jar with default options took 203 seconds under the same limits.
+- In the container: health is UP, and register, login and listing the own wallets work. A request without a token gets 401.
 - The test suite was not run again: no application code changed since CI passed on `96a24e2`.
 
 ## Open issues
