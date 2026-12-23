@@ -46,8 +46,4 @@ public class RefreshToken {
     public boolean isUsed() {
         return usedAt != null;
     }
-
-    public void markUsed(Instant now) {
-        usedAt = now;
-    }
 }

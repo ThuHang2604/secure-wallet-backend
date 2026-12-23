@@ -72,6 +72,7 @@ class RefreshTokenIntegrationTest extends MoneyTestSupport {
         String otherDevice = tokenOf(login());
         ResponseEntity<JsonNode> rotated = refresh(stolen);
         String current = tokenOf(rotated);
+        endRetryGrace();
 
         assertRefused(refresh(stolen));
 
@@ -85,16 +86,49 @@ class RefreshTokenIntegrationTest extends MoneyTestSupport {
     }
 
     @Test
-    void ofSimultaneousRefreshesOnlyOneWinsAndTheSessionEnds() {
+    void aRetryWhoseFirstAnswerWasLostKeepsTheSession() {
+        String token = tokenOf(login());
+        refresh(token);
+
+        ResponseEntity<JsonNode> retried = refresh(token);
+
+        assertThat(retried.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(get("/api/auth/me", accessTokenOf(retried)).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(refresh(tokenOf(retried)).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(sessionEvents()).isEmpty();
+    }
+
+    @Test
+    void aTokenReplacedByARetryCountsAsUsed() {
+        String token = tokenOf(login());
+        String replaced = tokenOf(refresh(token));
+        String current = tokenOf(refresh(token));
+        endRetryGrace();
+
+        // Two holders of one token: whoever lost the race gives the copy away at their next refresh
+        assertRefused(refresh(replaced));
+
+        assertRefused(refresh(current));
+        assertThat(sessionEvents()).containsExactly("REFRESH_REUSE FAILURE");
+    }
+
+    @Test
+    void aRetryDoesNotReopenAClosedSession() {
+        String token = tokenOf(login());
+        logout(tokenOf(refresh(token)));
+
+        assertRefused(refresh(token));
+    }
+
+    @Test
+    void simultaneousRefreshesLeaveOneUsableToken() {
         String token = tokenOf(login());
 
         List<ResponseEntity<JsonNode>> responses = concurrently(5, i -> refresh(token));
 
-        List<ResponseEntity<JsonNode>> winners = responses.stream()
-                .filter(response -> response.getStatusCode() == HttpStatus.OK)
-                .toList();
-        assertThat(winners).hasSize(1);
-        assertRefused(refresh(tokenOf(winners.get(0))));
+        assertThat(responses).allMatch(response -> response.getStatusCode() == HttpStatus.OK);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE used_at IS NULL AND family_id IN "
+                + familiesOfThisAccount(), Integer.class, email)).isEqualTo(1);
     }
 
     @Test
@@ -102,6 +136,7 @@ class RefreshTokenIntegrationTest extends MoneyTestSupport {
         for (int attempt = 0; attempt < 10; attempt++) {
             String old = tokenOf(login());
             String current = tokenOf(refresh(old));
+            endRetryGrace();
 
             List<ResponseEntity<JsonNode>> responses = concurrently(2, i -> refresh(i == 0 ? old : current));
 
@@ -221,6 +256,12 @@ class RefreshTokenIntegrationTest extends MoneyTestSupport {
     private void assertRefused(ResponseEntity<JsonNode> response) {
         assertError(response, HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED");
         assertThat(response.getHeaders().get(HttpHeaders.SET_COOKIE)).isNull();
+    }
+
+    /** Makes every use so far too old to be taken for a retry. */
+    private void endRetryGrace() {
+        jdbc.update("UPDATE refresh_tokens SET used_at = used_at - interval '11 seconds' WHERE family_id IN "
+                + familiesOfThisAccount(), email);
     }
 
     private static String familiesOfThisAccount() {
