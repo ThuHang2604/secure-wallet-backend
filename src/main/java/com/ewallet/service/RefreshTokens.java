@@ -29,6 +29,10 @@ public class RefreshTokens {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    // A reload can cancel a refresh after it was done here, so the browser never gets the new token
+    // and sends the old one again. Kept short: a stolen token also works again in this time
+    private static final Duration RETRY_GRACE = Duration.ofSeconds(10);
+
     private final RefreshTokenRepository tokens;
     private final RefreshTokenFamilyRepository families;
     private final RefreshTokenSettings settings;
@@ -61,7 +65,11 @@ public class RefreshTokens {
         return issue(families.save(RefreshTokenFamily.of(user, now.plus(settings.maxSession()))), now);
     }
 
-    /** Trades a token for the next one. */
+    /**
+     * Trades a token for the next one, which is then the only unused token of its family. A token
+     * used moments ago is taken for a retry and traded again. The token it was first traded for
+     * then counts as used, so if someone else holds that one, their next refresh is seen as reuse.
+     */
     public Rotation rotate(String presented) {
         RefreshTokenFamily family = lockFamily(presented).orElse(null);
         if (family == null || family.isRevoked()) {
@@ -70,14 +78,14 @@ public class RefreshTokens {
         Instant now = clock.instant();
         RefreshToken token = tokens.findByTokenHash(hash(presented)).orElseThrow();
         // Before the expiry check: an old copy is evidence of theft however old it is
-        if (token.isUsed()) {
+        if (token.isUsed() && !now.isBefore(token.getUsedAt().plus(RETRY_GRACE))) {
             family.revoke(now);
             return new Reused(family.getUser().getId());
         }
         if (!now.isBefore(token.getExpiresAt()) || !Boolean.TRUE.equals(family.getUser().getIsActive())) {
             return new Refused();
         }
-        token.markUsed(now);
+        tokens.markUnusedAsUsed(family.getId(), now);
         return new Rotated(family.getUser(), issue(family, now));
     }
 
