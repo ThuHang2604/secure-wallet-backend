@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -72,6 +73,9 @@ public class SecurityConfig {
                 // No CSRF token: only refresh and logout act on a cookie. It is SameSite=Strict, and the
                 // CORS filter below refuses browser requests from origins that are not allowed
                 .csrf(csrf -> csrf.disable())
+                // Every request carries its own token. Without this, each refused request would leave a
+                // session in memory for 30 minutes, and anyone can send refused requests
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // Lets errors keep their own status; a direct request to /error still needs a token
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
