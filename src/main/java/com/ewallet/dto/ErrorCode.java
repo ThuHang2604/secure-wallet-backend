@@ -19,6 +19,7 @@ public enum ErrorCode {
     NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "No response in the requested format"),
     CONFLICT(HttpStatus.CONFLICT, "The username or email is already taken"),
     UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Send the body as application/json"),
+    PAYLOAD_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "The body is larger than any request needs"),
     IDEMPOTENCY_CONFLICT(HttpStatus.CONFLICT, "The Idempotency-Key was already used for a different request"),
     WALLET_LOCKED(HttpStatus.UNPROCESSABLE_ENTITY, "A wallet involved is locked"),
     LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "The amount is over the limit for one transaction"),
