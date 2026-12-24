@@ -1,0 +1,63 @@
+# Known vulnerabilities that CI accepts for now. Spring Boot 3.5 has no more open source releases, so
+# the Spring ones are fixed only in Spring Boot 4. Each entry says why this application is not affected.
+# From effectiveUntil on, CI fails again, so that every reason is checked against the code of that day.
+
+[[IgnoredVulns]]
+id = "GHSA-qrf8-rpgm-gx6r"
+effectiveUntil = 2027-06-30
+reason = "Affects EndpointRequest and PathRequest. SecurityConfig uses neither, only path patterns."
+
+[[IgnoredVulns]]
+id = "GHSA-vj7f-9q44-g5xv"
+effectiveUntil = 2027-06-30
+reason = "Affects comparisons inside Spring Security. Here it only checks passwords, with BCrypt; ProxySecretFilter uses MessageDigest.isEqual."
+
+[[IgnoredVulns]]
+id = "GHSA-jvvm-h938-83p5"
+effectiveUntil = 2027-06-30
+reason = "Affects ELRequestMatcher, which is not used."
+
+[[IgnoredVulns]]
+id = "GHSA-96vf-qc2m-7q49"
+effectiveUntil = 2027-06-30
+reason = "Affects binding of request parameters to objects. Controllers take JSON bodies and single parameters only."
+
+[[IgnoredVulns]]
+id = "GHSA-53cv-4frm-9p27"
+effectiveUntil = 2027-06-30
+reason = "Affects WebFlux on Jetty. This is Spring MVC on Tomcat."
+
+[[IgnoredVulns]]
+id = "GHSA-549f-4rpc-3rw9"
+effectiveUntil = 2027-06-30
+reason = "Affects HTML pages that show binding errors. The API returns JSON only."
+
+[[IgnoredVulns]]
+id = "GHSA-cqhh-73qg-8434"
+effectiveUntil = 2027-06-30
+reason = "Affects Server-Sent Events, which are not used."
+
+[[IgnoredVulns]]
+id = "GHSA-j9f9-w8pj-32f8"
+effectiveUntil = 2027-06-30
+reason = "Affects Server-Sent Events, which are not used."
+
+[[IgnoredVulns]]
+id = "GHSA-pc63-qcmh-9cmg"
+effectiveUntil = 2027-06-30
+reason = "Affects XsltView. The API renders no views."
+
+[[IgnoredVulns]]
+id = "GHSA-j78m-9g88-c867"
+effectiveUntil = 2027-06-30
+reason = "Affects encrypted tokens (JWE); no fixed JJWT exists. JwtService has no decryption key and accepts signed tokens only."
+
+[[IgnoredVulns]]
+id = "GHSA-4265-ccf5-phj5"
+effectiveUntil = 2027-06-30
+reason = "commons-compress comes with Testcontainers: tests only, not in the application."
+
+[[IgnoredVulns]]
+id = "GHSA-4g9r-vxhx-9pgx"
+effectiveUntil = 2027-06-30
+reason = "commons-compress comes with Testcontainers: tests only, not in the application."
