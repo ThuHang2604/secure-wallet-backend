@@ -73,7 +73,10 @@ public class SwaggerConfig {
             if (declared == null) {
                 return operation;
             }
-            Stream.concat(Arrays.stream(declared.value()), Stream.of(ErrorCode.INTERNAL_ERROR))
+            // RequestSizeFilter answers for every endpoint that takes a body
+            Stream<ErrorCode> always = operation.getRequestBody() == null ? Stream.of(ErrorCode.INTERNAL_ERROR)
+                    : Stream.of(ErrorCode.PAYLOAD_TOO_LARGE, ErrorCode.INTERNAL_ERROR);
+            Stream.concat(Arrays.stream(declared.value()), always)
                     .collect(Collectors.groupingBy(code -> code.status().value(), TreeMap::new, Collectors.toList()))
                     .forEach((status, codes) -> operation.getResponses().addApiResponse(String.valueOf(status),
                             errorResponse(codes)));

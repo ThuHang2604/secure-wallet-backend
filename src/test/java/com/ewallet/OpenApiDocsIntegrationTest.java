@@ -29,7 +29,7 @@ class OpenApiDocsIntegrationTest {
         assertThat(schema.at("/properties/code/enum")).extracting(JsonNode::asText).containsExactlyInAnyOrder(
                 "VALIDATION_ERROR", "MALFORMED_REQUEST", "BAD_REQUEST", "INVALID_CREDENTIALS", "UNAUTHENTICATED",
                 "ACCESS_DENIED", "NOT_FOUND", "METHOD_NOT_ALLOWED", "NOT_ACCEPTABLE", "CONFLICT",
-                "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR", "IDEMPOTENCY_CONFLICT", "WALLET_LOCKED",
+                "UNSUPPORTED_MEDIA_TYPE", "PAYLOAD_TOO_LARGE", "INTERNAL_ERROR", "IDEMPOTENCY_CONFLICT", "WALLET_LOCKED",
                 "LIMIT_EXCEEDED", "DAILY_LIMIT_EXCEEDED", "INSUFFICIENT_FUNDS", "RECIPIENT_NOT_FOUND", "SAME_WALLET",
                 "CURRENCY_MISMATCH", "RATE_LIMITED", "ADMIN_TARGET", "STATE_UNCHANGED");
     }
@@ -38,29 +38,29 @@ class OpenApiDocsIntegrationTest {
     void eachEndpointListsItsStatusCodes() {
         JsonNode docs = apiDocs();
 
-        assertStatuses(docs, "/paths/~1api~1auth~1register/post", "200", "400", "401", "409", "415", "429", "500");
-        assertStatuses(docs, "/paths/~1api~1auth~1login/post", "200", "400", "401", "415", "429", "500");
+        assertStatuses(docs, "/paths/~1api~1auth~1register/post", "200", "400", "401", "409", "413", "415", "429", "500");
+        assertStatuses(docs, "/paths/~1api~1auth~1login/post", "200", "400", "401", "413", "415", "429", "500");
         assertStatuses(docs, "/paths/~1api~1auth~1refresh/post", "200", "401", "403", "429", "500");
         assertStatuses(docs, "/paths/~1api~1auth~1logout/post", "204", "403", "500");
         assertStatuses(docs, "/paths/~1api~1auth~1me/get", "200", "401", "500");
         assertStatuses(docs, "/paths/~1api~1users~1me/get", "200", "401", "500");
-        assertStatuses(docs, "/paths/~1api~1users~1me/patch", "200", "400", "401", "415", "500");
-        assertStatuses(docs, "/paths/~1api~1users~1me~1password/patch", "204", "400", "401", "415", "429", "500");
+        assertStatuses(docs, "/paths/~1api~1users~1me/patch", "200", "400", "401", "413", "415", "500");
+        assertStatuses(docs, "/paths/~1api~1users~1me~1password/patch", "204", "400", "401", "413", "415", "429", "500");
         assertStatuses(docs, "/paths/~1api~1admin~1users/get", "200", "400", "401", "403", "500");
         assertStatuses(docs, "/paths/~1api~1admin~1transactions/get", "200", "400", "401", "403", "500");
         assertStatuses(docs, "/paths/~1api~1admin~1audit-logs/get", "200", "400", "401", "403", "500");
         for (String action : new String[] { "lock", "unlock" }) {
             assertStatuses(docs, "/paths/~1api~1admin~1users~1{id}~1" + action + "/post",
-                    "204", "400", "401", "403", "404", "409", "415", "422", "500");
+                    "204", "400", "401", "403", "404", "409", "413", "415", "422", "500");
             assertStatuses(docs, "/paths/~1api~1admin~1wallets~1{walletId}~1" + action + "/post",
-                    "204", "400", "401", "403", "404", "409", "415", "422", "500");
+                    "204", "400", "401", "403", "404", "409", "413", "415", "422", "500");
         }
         assertStatuses(docs, "/paths/~1api~1wallets/get", "200", "401", "500");
         assertStatuses(docs, "/paths/~1api~1wallets~1{publicId}/get", "200", "400", "401", "404", "500");
         assertStatuses(docs, "/paths/~1api~1wallets~1{publicId}~1top-ups/post",
-                "200", "400", "401", "404", "409", "415", "422", "500");
+                "200", "400", "401", "404", "409", "413", "415", "422", "500");
         assertStatuses(docs, "/paths/~1api~1transfers/post",
-                "200", "400", "401", "404", "409", "415", "422", "429", "500");
+                "200", "400", "401", "404", "409", "413", "415", "422", "429", "500");
         assertThat(docs.at("/paths/~1api~1transfers/post/responses/429/headers/Retry-After").isMissingNode())
                 .isFalse();
         assertStatuses(docs, "/paths/~1api~1transactions/get", "200", "400", "401", "500");

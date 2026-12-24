@@ -12,6 +12,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.util.unit.DataSize;
 import org.springframework.security.web.firewall.HttpStatusRequestRejectedHandler;
 import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -21,6 +22,7 @@ import com.ewallet.security.ApiCors;
 import com.ewallet.security.JwtAuthenticationFilter;
 import com.ewallet.security.ProxySecretFilter;
 import com.ewallet.security.RateLimitFilter;
+import com.ewallet.security.RequestSizeFilter;
 import com.ewallet.security.RateLimiter;
 import com.ewallet.security.SecurityHeaders;
 import com.ewallet.security.SecurityExceptionHandler;
@@ -65,7 +67,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, RateLimiter rateLimiter,
             RateLimitSettings rateLimits, SecurityHeaders securityHeaders,
-            @Value("${app.proxy-secret}") String proxySecret) throws Exception {
+            @Value("${app.proxy-secret}") String proxySecret,
+            @Value("${app.max-request-body}") DataSize maxRequestBody) throws Exception {
 
         http
                 // SecurityHeaders lists every header, so that there is one place to look
@@ -106,7 +109,11 @@ public class SecurityConfig {
                 // After CORS, so a browser can read the 429, and after authentication, to know the user
                 .addFilterAfter(
                         new RateLimitFilter(rateLimiter, rateLimits, securityExceptionHandler),
-                        JwtAuthenticationFilter.class);
+                        JwtAuthenticationFilter.class)
+                // After the rate limits, so that oversized requests are counted too
+                .addFilterAfter(
+                        new RequestSizeFilter((int) maxRequestBody.toBytes(), securityExceptionHandler),
+                        RateLimitFilter.class);
 
         return http.build();
     }

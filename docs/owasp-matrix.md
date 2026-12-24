@@ -16,15 +16,15 @@ First checked on 2026-12-24 against backend `d9f0519` and frontend `c0bdeed`. La
 | Risk | Status | Main gap |
 |---|---|---|
 | A01 Broken Access Control | Tested | None known |
-| A02 Security Misconfiguration | Partially implemented | The web app's CSP only stops framing |
+| A02 Security Misconfiguration | Partially implemented | The web app's pages lack two of the headers |
 | A03 Software Supply Chain Failures | Partially implemented | No image scan, SBOM or update bot |
 | A04 Cryptographic Failures | Partially implemented | No key rotation plan; database TLS is not enforced at startup |
-| A05 Injection | Partially implemented | No script policy in the web app's CSP |
+| A05 Injection | Implemented | No test sends SQL injection text |
 | A06 Insecure Design | Partially implemented | Registration reveals which emails are taken |
 | A07 Authentication Failures | Partially implemented | Leaked passwords are accepted, and there is no MFA |
 | A08 Software or Data Integrity Failures | Tested | One developer, so no second reviewer |
 | A09 Security Logging and Alerting Failures | Partially implemented | Events are recorded, but nobody is alerted |
-| A10 Mishandling of Exceptional Conditions | Partially implemented | No request body size limit |
+| A10 Mishandling of Exceptional Conditions | Partially implemented | No time limit on database queries |
 
 ## OWASP Top 10:2025
 
@@ -53,7 +53,7 @@ SSRF does not apply: the backend never requests a URL.
 
 Gaps:
 
-- The web app's pages have `frame-ancestors 'none'`, `X-Frame-Options` and HSTS, but no `script-src`, `X-Content-Type-Options` or `Referrer-Policy` ([vercel.json](https://github.com/ThuHang2604/secure-wallet-frontend/blob/main/vercel.json)).
+- The web app's pages have a CSP, `X-Frame-Options` and HSTS, but no `X-Content-Type-Options` or `Referrer-Policy` ([vercel.json](https://github.com/ThuHang2604/secure-wallet-frontend/blob/main/vercel.json)).
 - [docker-compose.yml](../docker-compose.yml) publishes the database port on every network interface of the developer's computer. It is used for development only.
 
 ### A03 Software Supply Chain Failures: Partially implemented
@@ -87,7 +87,7 @@ Gaps:
 - [ProductionChecks](../src/main/java/com/ewallet/config/ProductionChecks.java) does not require TLS in `DB_URL`, so it depends on the setting being right.
 - Backups are left to the database host. Their encryption and restore have not been checked.
 
-### A05 Injection: Partially implemented
+### A05 Injection: Implemented
 
 | Measure | Code | Evidence |
 |---|---|---|
@@ -95,11 +95,11 @@ Gaps:
 | Clients cannot choose a sort field, and a page holds at most 50 items | [Paging](../src/main/java/com/ewallet/service/impl/Paging.java) | [AdminUserListIntegrationTest](../src/test/java/com/ewallet/AdminUserListIntegrationTest.java) `invalidParametersAreRejected`, [TransactionHistoryIntegrationTest](../src/test/java/com/ewallet/TransactionHistoryIntegrationTest.java) `refusesBadParameters` |
 | The server validates input | Request DTOs in [dto](../src/main/java/com/ewallet/dto) | [ValidationIntegrationTest](../src/test/java/com/ewallet/ValidationIntegrationTest.java) `invalidRegisterInputIsAValidationError`, [TransferIntegrationTest](../src/test/java/com/ewallet/TransferIntegrationTest.java) `invalidRequestsAreRefused` |
 | React shows user text as text. `dangerouslySetInnerHTML` is not used | [Frontend source](https://github.com/ThuHang2604/secure-wallet-frontend/tree/main/src) | [AdminAuditLogsPage.test.tsx](https://github.com/ThuHang2604/secure-wallet-frontend/blob/main/src/features/admin/AdminAuditLogsPage.test.tsx) `renders an audit reason literally as text` |
+| The browser runs only scripts that are files of the web app itself | [vercel.json](https://github.com/ThuHang2604/secure-wallet-frontend/blob/main/vercel.json) | [access.spec.ts](https://github.com/ThuHang2604/secure-wallet-frontend/blob/main/e2e/access.spec.ts) `the browser refuses scripts that are not files of this site` |
 | A request ID from a client cannot add lines to the log | [RequestIdFilter](../src/main/java/com/ewallet/web/RequestIdFilter.java) | [ErrorContractIntegrationTest](../src/test/java/com/ewallet/ErrorContractIntegrationTest.java) `requestIdIsEchoedWhenSafeAndReplacedOtherwise` |
 
-Gaps:
+Gap:
 
-- The web app's CSP has no `script-src`, which would limit the damage if a script did get in.
 - No test sends SQL injection text to the search fields, or script text through the transfer note or display name.
 
 ### A06 Insecure Design: Partially implemented
@@ -171,12 +171,12 @@ Gaps:
 | An error half way through a transfer undoes all of it | [TransferServiceImpl](../src/main/java/com/ewallet/service/impl/TransferServiceImpl.java) | [TransferRollbackIntegrationTest](../src/test/java/com/ewallet/TransferRollbackIntegrationTest.java) `aFailureWritingTheCreditUndoesTheDebit`, [TransferRollbackIntegrationTest](../src/test/java/com/ewallet/TransferRollbackIntegrationTest.java) `aFailureAtCommitUndoesBothWalletsAndTheLedger` |
 | An error in a filter or controller ends the request with a 500 that gives no details | [GlobalExceptionHandler](../src/main/java/com/ewallet/exception/GlobalExceptionHandler.java), [RequestIdFilter](../src/main/java/com/ewallet/web/RequestIdFilter.java) | [ErrorContractIntegrationTest](../src/test/java/com/ewallet/ErrorContractIntegrationTest.java) `frameworkAndServerErrorsUseTheErrorContract` |
 | A malformed token gets 401 and malformed JSON gets 400 | [JwtAuthenticationFilter](../src/main/java/com/ewallet/security/JwtAuthenticationFilter.java) | [AuthStatusIntegrationTest](../src/test/java/com/ewallet/AuthStatusIntegrationTest.java) `onlyAValidHs256TokenIsAccepted`, [SecurityHeadersIntegrationTest](../src/test/java/com/ewallet/SecurityHeadersIntegrationTest.java) `everyKindOfResponseHasTheHeaders` |
+| A request body over 16 KB gets 413 and is not read into memory, whether or not it declares its length | [RequestSizeFilter](../src/main/java/com/ewallet/security/RequestSizeFilter.java) | [RequestSizeIntegrationTest](../src/test/java/com/ewallet/RequestSizeIntegrationTest.java) `aLargerBodyIsRefusedWhetherItSaysItsLengthOrNot` |
 | Two requests that clash get 409, not 500 | [AuthServiceImpl](../src/main/java/com/ewallet/service/impl/AuthServiceImpl.java) | [WalletRegistrationIntegrationTest](../src/test/java/com/ewallet/WalletRegistrationIntegrationTest.java) `duplicateThatSlipsPastTheFirstCheckIsStillAConflict` |
 | The web app never repeats a transfer by itself after a network error, and a retry by the user keeps the same key | [useIdempotencyKey.ts](https://github.com/ThuHang2604/secure-wallet-frontend/blob/main/src/features/wallet/useIdempotencyKey.ts) | [TransferPage.test.tsx](https://github.com/ThuHang2604/secure-wallet-frontend/blob/main/src/features/transfer/TransferPage.test.tsx) |
 
 Gaps:
 
-- No size limit on JSON request bodies, so none is refused with 413.
 - No time limit on database queries.
 - No test covers a database that is down.
 
@@ -189,7 +189,7 @@ The evidence is in the section named in the last column.
 | API1 Broken Object Level Authorization | Tested | A01 |
 | API2 Broken Authentication | Partially implemented | A07 |
 | API3 Broken Object Property Level Authorization | Tested | A01 for requests. For responses: [OpenApiDocsIntegrationTest](../src/test/java/com/ewallet/OpenApiDocsIntegrationTest.java) `walletResponseExposesOnlyItsOwnFields`, [AdminUserListIntegrationTest](../src/test/java/com/ewallet/AdminUserListIntegrationTest.java) `anItemHasExactlyTheFieldsAnAdminNeeds` |
-| API4 Unrestricted Resource Consumption | Partially implemented | A05 for page size, A07 for rate limits, A10 for the missing limits. Top-ups have a daily maximum but no rate limit |
+| API4 Unrestricted Resource Consumption | Partially implemented | A05 for page size, A07 for rate limits, A10 for body size and the missing time limit. Top-ups have a daily maximum but no rate limit |
 | API5 Broken Function Level Authorization | Tested | A01 |
 | API6 Unrestricted Access to Sensitive Business Flows | Partially implemented | A06 and A09 |
 | API7 Server Side Request Forgery | Not applicable | The backend never requests a URL |

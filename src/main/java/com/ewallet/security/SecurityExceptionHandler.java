@@ -65,6 +65,12 @@ public class SecurityExceptionHandler
         writeError(request, response, ErrorCode.RATE_LIMITED, RateLimitedException.MESSAGE);
     }
 
+    /** For the request size filter, which runs before Spring MVC. */
+    void payloadTooLarge(HttpServletRequest request, HttpServletResponse response) throws IOException {
+
+        writeError(request, response, ErrorCode.PAYLOAD_TOO_LARGE, "The request body is too large");
+    }
+
     private void writeError(
             HttpServletRequest request,
             HttpServletResponse response,
