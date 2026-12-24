@@ -41,5 +41,62 @@ services:
 
     command: ["sh", "/scripts/create-app-role.sh"]
 
+  # The services below start only with "docker compose --profile app up", so a plain "up" still
+  # gives just the database for a backend that runs outside Docker
+  backend:
+    profiles: [app]
+    build: .
+    image: ewallet-backend
+    mem_limit: 512m
+
+    depends_on:
+      db-roles:
+        condition: service_completed_successfully
+
+    env_file: .env
+
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ewallet_db?logServerErrorDetail=false
+      # The frontend is served over http://localhost
+      REFRESH_COOKIE_SECURE: "false"
+
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      interval: 3s
+      retries: 60
+
+  # Serves the built frontend and passes /api on to the backend
+  frontend:
+    profiles: [app]
+    build: ${FRONTEND_PATH:-../secure-wallet-frontend}
+    image: ewallet-frontend
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    ports:
+      # This computer only: the demo accounts have a shared password
+      - "127.0.0.1:3000:8080"
+
+  # Runs once on each "up" and exits. Uses the backend image only for its curl
+  demo-data:
+    profiles: [app]
+    image: ewallet-backend
+    pull_policy: never
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    environment:
+      API_URL: http://backend:8080/api
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+
+    volumes:
+      - ./docker/demo:/scripts:ro
+
+    entrypoint: ["sh", "/scripts/create-demo-data.sh"]
+
 volumes:
   postgres_data:
