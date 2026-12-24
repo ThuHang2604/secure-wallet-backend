@@ -41,6 +41,14 @@ class SecurityHeadersIntegrationTest {
     }
 
     @Test
+    void refusedRequestsStartNoSession() throws Exception {
+        var response = get("/api/auth/me");
+
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(response.headers().allValues("Set-Cookie")).isEmpty();
+    }
+
+    @Test
     void onlySwaggerUiMayLoadItsOwnFiles() throws Exception {
         var page = get("/swagger-ui/index.html");
 
