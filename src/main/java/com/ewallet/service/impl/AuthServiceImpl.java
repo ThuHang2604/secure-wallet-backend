@@ -23,10 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 import com.ewallet.repository.UserRepository;
 import com.ewallet.repository.WalletRepository;
-import lombok.RequiredArgsConstructor;
 
 @Service
-@RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
 
@@ -41,6 +39,23 @@ public class AuthServiceImpl implements AuthService {
     private final AuditLog auditLog;
 
     private final RefreshTokens refreshTokens;
+
+    // Compared with the password when the email is unknown. Made by the encoder, so it always costs
+    // as much to check as a real one
+    private final String unknownUserHash;
+
+    public AuthServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+            WalletRepository walletRepository, TransactionOperations transaction, AuditLog auditLog,
+            RefreshTokens refreshTokens) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.walletRepository = walletRepository;
+        this.transaction = transaction;
+        this.auditLog = auditLog;
+        this.refreshTokens = refreshTokens;
+        this.unknownUserHash = passwordEncoder.encode("no account has this password");
+    }
 
     @Override
     public void register(RegisterRequest request) {
@@ -91,6 +106,8 @@ public class AuthServiceImpl implements AuthService {
     public Session login(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail()).orElse(null);
         if (user == null) {
+            // Otherwise the quicker answer would tell which emails have an account
+            passwordEncoder.matches(request.getPassword(), unknownUserHash);
             auditLog.failure(AuditAction.LOGIN, null);
             throw new InvalidCredentialsException();
         }
