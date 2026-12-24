@@ -2,8 +2,11 @@ package com.ewallet.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -11,6 +14,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -45,6 +49,23 @@ class AuthServiceImplTest {
         when(users.save(any(User.class))).thenThrow(new DataIntegrityViolationException("unique"));
 
         assertThatThrownBy(() -> service.register(request)).isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void anUnknownEmailCostsAPasswordCheckToo() {
+        PasswordEncoder bcrypt = spy(new BCryptPasswordEncoder());
+        AuthServiceImpl login = new AuthServiceImpl(users, bcrypt, mock(JwtService.class),
+                mock(WalletRepository.class), TransactionOperations.withoutTransaction(), mock(AuditLog.class),
+                refreshTokens);
+        LoginRequest request = new LoginRequest();
+        request.setEmail("nobody@example.com");
+        request.setPassword("integration-test-pw");
+        when(users.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> login.login(request)).isInstanceOf(InvalidCredentialsException.class);
+
+        // Against a real hash of the usual cost: BCrypt answers at once if the hash is malformed
+        verify(bcrypt).matches(eq("integration-test-pw"), startsWith("$2a$10$"));
     }
 
     @Test

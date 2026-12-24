@@ -21,7 +21,7 @@ First checked on 2026-12-24 against backend `d9f0519` and frontend `c0bdeed`. La
 | A04 Cryptographic Failures | Partially implemented | No key rotation plan; database TLS is not enforced at startup |
 | A05 Injection | Partially implemented | No script policy in the web app's CSP |
 | A06 Insecure Design | Partially implemented | Registration reveals which emails are taken |
-| A07 Authentication Failures | Partially implemented | Login time can reveal whether an email is registered |
+| A07 Authentication Failures | Partially implemented | Leaked passwords are accepted, and there is no MFA |
 | A08 Software or Data Integrity Failures | Tested | One developer, so no second reviewer |
 | A09 Security Logging and Alerting Failures | Partially implemented | Events are recorded, but nobody is alerted |
 | A10 Mishandling of Exceptional Conditions | Partially implemented | No request body size limit |
@@ -122,6 +122,7 @@ Gap:
 | Measure | Code | Evidence |
 |---|---|---|
 | A forged, expired, unsigned or otherwise wrong token gets 401. 18 cases are tried, among them other algorithms, issuers and audiences | [JwtService](../src/main/java/com/ewallet/service/JwtService.java), [JwtAuthenticationFilter](../src/main/java/com/ewallet/security/JwtAuthenticationFilter.java) | [AuthStatusIntegrationTest](../src/test/java/com/ewallet/AuthStatusIntegrationTest.java) `onlyAValidHs256TokenIsAccepted` |
+| Login gives the same answer, after the same time, for an unknown email and a wrong password | [AuthServiceImpl](../src/main/java/com/ewallet/service/impl/AuthServiceImpl.java) | [AuthServiceImplTest](../src/test/java/com/ewallet/service/impl/AuthServiceImplTest.java) `anUnknownEmailCostsAPasswordCheckToo` |
 | Limits on login, registration, refresh, transfer and password change, answered with 429 | [RateLimitFilter](../src/main/java/com/ewallet/security/RateLimitFilter.java) | [RateLimitIntegrationTest](../src/test/java/com/ewallet/RateLimitIntegrationTest.java) `loginIsLimitedPerAccountWithoutLockingOutOthers`, [RateLimitIntegrationTest](../src/test/java/com/ewallet/RateLimitIntegrationTest.java) `loginIsLimitedPerAddressAcrossAccounts` |
 | Nobody can get around those limits by skipping the proxy | [ProxySecretFilter](../src/main/java/com/ewallet/security/ProxySecretFilter.java) | [ProductionProfileIntegrationTest](../src/test/java/com/ewallet/ProductionProfileIntegrationTest.java) `aRequestThatWentAroundTheProxyIsRefused` |
 | Access tokens last 15 minutes. Refresh tokens work once, and using an old one again ends the session | [RefreshTokens](../src/main/java/com/ewallet/service/RefreshTokens.java) | [AuthStatusIntegrationTest](../src/test/java/com/ewallet/AuthStatusIntegrationTest.java) `loginIssuesAShortLivedHs256Token`, [RefreshTokenIntegrationTest](../src/test/java/com/ewallet/RefreshTokenIntegrationTest.java) `reusingAnOldTokenEndsThatSessionAndNoOther` |
@@ -130,7 +131,6 @@ Gap:
 
 Gaps:
 
-- Login gives the same message for an unknown email and a wrong password, but skips the slow BCrypt check for an unknown email ([AuthServiceImpl](../src/main/java/com/ewallet/service/impl/AuthServiceImpl.java)). The shorter answer time can reveal which emails are registered.
 - Passwords need 8 characters and are not compared with lists of leaked passwords.
 - No notice of an unusual login and no MFA. There is no password reset.
 - A used refresh token still works for 10 seconds, on purpose, so that reloading a page twice does not log the user out.
