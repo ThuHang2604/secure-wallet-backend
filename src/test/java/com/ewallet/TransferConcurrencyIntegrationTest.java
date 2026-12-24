@@ -31,6 +31,28 @@ class TransferConcurrencyIntegrationTest extends MoneyTestSupport {
     }
 
     @Test
+    void concurrentTransfersCannotPassTheDailyMaximum() {
+        TestUser sender = newUser();
+        TestUser recipient = newUser();
+        for (int i = 0; i < 5; i++) {
+            topUp(sender, newKey(), 10_000_000);
+        }
+        // Enough for all six, so that only the daily limit of 50 million can refuse one
+        TestUser friend = newUser();
+        topUp(friend, newKey(), 10_000_000);
+        transfer(friend, sender.username(), newKey(), 10_000_000);
+
+        var responses = concurrently(6, i -> transfer(sender, recipient.username(), newKey(), 10_000_000));
+
+        assertThat(responses).filteredOn(r -> r.getStatusCode() == HttpStatus.OK).hasSize(5);
+        assertThat(responses).filteredOn(r -> r.getStatusCode() != HttpStatus.OK)
+                .singleElement()
+                .satisfies(r -> assertError(r, HttpStatus.UNPROCESSABLE_ENTITY, "DAILY_LIMIT_EXCEEDED"));
+        assertBalanceMatchesLedger(sender, 10_000_000);
+        assertBalanceMatchesLedger(recipient, 50_000_000);
+    }
+
+    @Test
     void oppositeTransfersDoNotDeadlock() {
         TestUser alice = newUser();
         TestUser bob = newUser();

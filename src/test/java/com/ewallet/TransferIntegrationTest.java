@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 class TransferIntegrationTest extends MoneyTestSupport {
 
     private static final long MAX = 20_000_000;
+    private static final long DAILY_MAX = 50_000_000;
 
     @Test
     void movesMoneyAndTellsTheSenderOnlyAboutTheirOwnWallet() {
@@ -116,6 +117,33 @@ class TransferIntegrationTest extends MoneyTestSupport {
                 HttpStatus.UNPROCESSABLE_ENTITY, "LIMIT_EXCEEDED");
         assertThat(transfer(sender, recipient.username(), newKey(), MAX).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertBalanceMatchesLedger(recipient, MAX);
+    }
+
+    @Test
+    void theDailyTotalHasAMaximumThatResetsAtMidnightInVietnam() {
+        TestUser sender = newUser();
+        TestUser recipient = newUser();
+        for (int i = 0; i < 5; i++) {
+            topUp(sender, newKey(), 10_000_000);
+        }
+        // Received money can be sent too, so the balance may be above the daily limit
+        assertThat(transfer(funded(1), sender.username(), newKey(), 1).getStatusCode()).isEqualTo(HttpStatus.OK);
+        for (long amount : new long[] { MAX, MAX, DAILY_MAX - 2 * MAX }) {
+            assertThat(transfer(sender, recipient.username(), newKey(), amount).getStatusCode())
+                    .isEqualTo(HttpStatus.OK);
+        }
+        assertError(transfer(sender, recipient.username(), newKey(), 1), HttpStatus.UNPROCESSABLE_ENTITY,
+                "DAILY_LIMIT_EXCEEDED");
+        assertBalanceMatchesLedger(sender, 1);
+
+        // One second before today began in Vietnam
+        jdbc.update("UPDATE transactions SET created_at = "
+                + "date_trunc('day', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh' "
+                + "- interval '1 second' WHERE initiator_user_id = (SELECT id FROM users WHERE username = ?)",
+                sender.username());
+
+        assertThat(transfer(sender, recipient.username(), newKey(), 1).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertBalanceMatchesLedger(recipient, DAILY_MAX + 1);
     }
 
     @Test

@@ -46,7 +46,7 @@ class TopUpServiceImplTest {
     private final LedgerEntryRepository ledger = mock(LedgerEntryRepository.class);
     private final TopUpServiceImpl service = new TopUpServiceImpl(wallets, transactions, ledger,
             new Idempotency(transactions, ledger),
-            new MoneyLimits(100, 250, 1, ZoneId.of("Asia/Ho_Chi_Minh")), Clock.fixed(NOW, ZoneOffset.UTC), mock(AuditLog.class));
+            new MoneyLimits(100, 250, 1, 1, ZoneId.of("Asia/Ho_Chi_Minh")), Clock.fixed(NOW, ZoneOffset.UTC), mock(AuditLog.class));
 
     private final UUID publicId = UUID.randomUUID();
     private final Wallet wallet = wallet(1, 0);
