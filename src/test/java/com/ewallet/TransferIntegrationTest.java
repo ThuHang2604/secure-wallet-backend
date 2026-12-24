@@ -14,7 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 class TransferIntegrationTest extends MoneyTestSupport {
 
     private static final long MAX = 20_000_000;
-    private static final long DAILY_MAX = 50_000_000;
+    private static final long DAILY_MAX = 10_000_000;
 
     @Test
     void movesMoneyAndTellsTheSenderOnlyAboutTheirOwnWallet() {
@@ -115,20 +115,20 @@ class TransferIntegrationTest extends MoneyTestSupport {
 
         assertError(transfer(sender, recipient.username(), newKey(), MAX + 1),
                 HttpStatus.UNPROCESSABLE_ENTITY, "LIMIT_EXCEEDED");
-        assertThat(transfer(sender, recipient.username(), newKey(), MAX).getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertBalanceMatchesLedger(recipient, MAX);
+        // Allowed for one transfer, but the daily limit is lower
+        assertError(transfer(sender, recipient.username(), newKey(), MAX),
+                HttpStatus.UNPROCESSABLE_ENTITY, "DAILY_LIMIT_EXCEEDED");
+        assertBalanceMatchesLedger(recipient, 0);
     }
 
     @Test
     void theDailyTotalHasAMaximumThatResetsAtMidnightInVietnam() {
         TestUser sender = newUser();
         TestUser recipient = newUser();
-        for (int i = 0; i < 5; i++) {
-            topUp(sender, newKey(), 10_000_000);
-        }
+        topUp(sender, newKey(), DAILY_MAX);
         // Received money can be sent too, so the balance may be above the daily limit
         assertThat(transfer(funded(1), sender.username(), newKey(), 1).getStatusCode()).isEqualTo(HttpStatus.OK);
-        for (long amount : new long[] { MAX, MAX, DAILY_MAX - 2 * MAX }) {
+        for (long amount : new long[] { 6_000_000, DAILY_MAX - 6_000_000 }) {
             assertThat(transfer(sender, recipient.username(), newKey(), amount).getStatusCode())
                     .isEqualTo(HttpStatus.OK);
         }
