@@ -95,6 +95,10 @@ sequenceDiagram
 - **Rate limits:** login, registration, refresh, transfer and password change.
 - **Consistent errors:** every error has a stable `code` and a `requestId`, and no stack trace.
 
+### OWASP review
+
+The [OWASP matrix](docs/owasp-matrix.md) compares this project with the OWASP Top 10:2025 and the API Security Top 10:2023, with links to the code and tests, and names the gaps. It is a self-review, not an audit.
+
 ### Supply chain
 
 CI scans every commit for secrets with Gitleaks and the Maven dependencies with OSV-Scanner. Accepted findings, each with a reason and an expiry date, are in [`osv-scanner.toml`](osv-scanner.toml).
@@ -103,11 +107,24 @@ CI scans every commit for secrets with Gitleaks and the Maven dependencies with 
 
 Java 21, Spring Boot 3.5, Spring Security, Spring Data JPA, PostgreSQL 16, Flyway, JJWT, springdoc-openapi, JUnit 5, Testcontainers, Docker, GitHub Actions.
 
-## Run it locally
+## Run everything with Docker
+
+You need Docker only, not Java or Node.js.
+
+1. Clone this repository and [secure-wallet-frontend](https://github.com/ThuHang2604/secure-wallet-frontend) into the same folder.
+2. In this repository, copy `.env.example` to `.env` and fill in `DB_PASSWORD`, `DB_APP_PASSWORD` and `JWT_SECRET`. The file explains each setting.
+3. For demo data, also set `DEMO_PASSWORD`. It creates the users `demo.an`, `demo.binh` and `demo.chi` with some transactions. Log in with the email, such as `demo.an@example.com`.
+4. Start the stack, then open http://localhost:3000:
+
+   ```bash
+   docker compose --profile app up --build
+   ```
+
+## Run it for development
 
 You need JDK 21 and Docker. On Windows, use `.\mvnw.cmd` instead of `./mvnw`.
 
-1. Copy `.env.example` to `.env` and fill in `DB_PASSWORD`, `DB_APP_PASSWORD` and `JWT_SECRET`. The file explains each setting.
+1. Copy `.env.example` to `.env` and fill in `DB_PASSWORD`, `DB_APP_PASSWORD` and `JWT_SECRET`.
 2. Start PostgreSQL and create the application's database role:
 
    ```bash
@@ -122,7 +139,9 @@ You need JDK 21 and Docker. On Windows, use `.\mvnw.cmd` instead of `./mvnw`.
 
 4. Open http://localhost:8080/swagger-ui.html, or start the [frontend](https://github.com/ThuHang2604/secure-wallet-frontend).
 
-To get an admin account, set `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` before starting the API. They are used only while no admin exists.
+## Admin account
+
+Set `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` before starting the API. They are used only while no admin exists.
 
 ## Tests
 
@@ -138,6 +157,8 @@ The integration tests start their own PostgreSQL with Testcontainers, so Docker 
 | [`TransferRollbackIntegrationTest`](src/test/java/com/ewallet/TransferRollbackIntegrationTest.java) | A failure halfway or at commit undoes everything |
 | [`DatabaseRoleIntegrationTest`](src/test/java/com/ewallet/DatabaseRoleIntegrationTest.java) | The application's role cannot rewrite history or switch off its protections |
 | [`RefreshTokenIntegrationTest`](src/test/java/com/ewallet/RefreshTokenIntegrationTest.java) | Rotation, reuse detection and logout |
+
+Browser tests of the whole stack are in the [frontend repository](https://github.com/ThuHang2604/secure-wallet-frontend#end-to-end-tests).
 
 ## API
 
@@ -158,5 +179,5 @@ The full contract is in [`docs/openapi.json`](docs/openapi.json). Swagger UI is 
 - Email addresses are not verified.
 - A transaction is only ever stored as `COMPLETED`; a refused transfer leaves an audit event. Reversals are not implemented.
 - Rate limits are counted in memory, so they are correct for a single instance only.
-- CI does not scan the Docker image.
+- CI does not scan the Docker images.
 - Spring Boot 3.5 no longer gets open source fixes. Moving to Spring Boot 4 is still to be done.

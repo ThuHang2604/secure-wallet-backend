@@ -4,7 +4,7 @@ Branch: `claude/project-thread-23ib3e`
 
 ## What changed
 
-- **`README.md`:** new. Features, architecture and transfer diagrams, design decisions, local setup, tests, API overview and limitations.
+- **`README.md`:** new. Features, architecture and transfer diagrams, design decisions, running the whole stack with Docker, development setup, tests, API overview, link to the OWASP matrix and limitations.
 
 The frontend README is updated in its own pull request, which also adds the screenshots.
 
@@ -17,4 +17,4 @@ The frontend README is updated in its own pull request, which also adds the scre
 
 ## Open issues
 
-- Running the whole stack with Docker and the OWASP matrix are not in the README yet. They are added once they are on `main`.
+None.
