@@ -5,6 +5,7 @@ import static com.ewallet.service.impl.TestWallets.wallet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -13,7 +14,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,6 +31,7 @@ import com.ewallet.dto.transaction.TransactionResponse;
 import com.ewallet.entity.EntryDirection;
 import com.ewallet.entity.LedgerEntry;
 import com.ewallet.entity.Transaction;
+import com.ewallet.entity.TransactionType;
 import com.ewallet.entity.Wallet;
 import com.ewallet.entity.WalletStatus;
 import com.ewallet.exception.ApiException;
@@ -40,12 +45,16 @@ import com.ewallet.service.Idempotency;
 class TransferServiceImplTest {
 
     private static final long MAX = 500;
+    private static final long DAILY_MAX = 800;
+    // 17:30 UTC on 8 December is already 00:30 on 9 December in Vietnam
+    private static final Instant NOW = Instant.parse("2026-12-08T17:30:00Z");
 
     private final WalletRepository wallets = mock(WalletRepository.class);
     private final TransactionRepository transactions = mock(TransactionRepository.class);
     private final LedgerEntryRepository ledger = mock(LedgerEntryRepository.class);
     private final TransferServiceImpl service = new TransferServiceImpl(wallets, transactions, ledger,
-            new Idempotency(transactions, ledger), new MoneyLimits(1, 1, MAX, ZoneId.of("UTC")), mock(AuditLog.class));
+            new Idempotency(transactions, ledger), new MoneyLimits(1, 1, MAX, DAILY_MAX, ZoneId.of("Asia/Ho_Chi_Minh")),
+            Clock.fixed(NOW, ZoneOffset.UTC), mock(AuditLog.class));
 
     private final UUID fromPublicId = UUID.randomUUID();
     // The sender has the higher id, so that locking in id order differs from sender first
@@ -59,6 +68,7 @@ class TransferServiceImplTest {
         when(wallets.lockById(2L)).thenReturn(Optional.of(from));
         when(wallets.lockById(1L)).thenReturn(Optional.of(to));
         when(transactions.save(any())).thenAnswer(call -> call.getArgument(0));
+        sentToday(0);
     }
 
     @Test
@@ -135,6 +145,24 @@ class TransferServiceImplTest {
     }
 
     @Test
+    void theDaysTotalHasAMaximum() {
+        sentToday(DAILY_MAX - 100);
+
+        assertRefused(ErrorCode.DAILY_LIMIT_EXCEEDED, "bob", 101);
+
+        send("bob", 100);
+        assertThat(from.getBalance()).isEqualByComparingTo("900");
+    }
+
+    @Test
+    void theDayStartsAtMidnightInVietnam() {
+        send("bob", 1);
+
+        verify(transactions).sumCompletedSince(from.getUser().getId(), TransactionType.TRANSFER,
+                Instant.parse("2026-12-08T17:00:00Z"));
+    }
+
+    @Test
     void theBalanceMustCoverTheAmountExactlyOrMore() {
         set(from, "balance", BigDecimal.valueOf(100));
 
@@ -150,6 +178,11 @@ class TransferServiceImplTest {
                 null)).isInstanceOfSatisfying(ApiException.class,
                         e -> assertThat(e.getCode()).isEqualTo(ErrorCode.VALIDATION_ERROR));
         verify(wallets, never()).findIdByPublicIdAndUserEmail(any(), any());
+    }
+
+    private void sentToday(long total) {
+        when(transactions.sumCompletedSince(any(), eq(TransactionType.TRANSFER), any()))
+                .thenReturn(BigDecimal.valueOf(total));
     }
 
     private TransactionResponse send(String toUsername, long amount) {

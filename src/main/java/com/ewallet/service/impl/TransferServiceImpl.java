@@ -1,6 +1,7 @@
 package com.ewallet.service.impl;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -41,6 +42,7 @@ public class TransferServiceImpl implements TransferService {
     private final LedgerEntryRepository ledgerEntryRepository;
     private final Idempotency idempotency;
     private final MoneyLimits limits;
+    private final Clock clock;
     private final AuditLog auditLog;
 
     @Override
@@ -95,6 +97,13 @@ public class TransferServiceImpl implements TransferService {
         if (amount.compareTo(BigDecimal.valueOf(limits.transferMax())) > 0) {
             throw new ApiException(ErrorCode.LIMIT_EXCEEDED,
                     "A transfer can be at most " + limits.transferMax() + " VND");
+        }
+        // The sender's wallet is locked, so concurrent transfers cannot both fit under the daily limit
+        BigDecimal today = transactionRepository.sumCompletedSince(from.getUser().getId(), TransactionType.TRANSFER,
+                limits.startOfDay(clock.instant()));
+        if (today.add(amount).compareTo(BigDecimal.valueOf(limits.transferDailyMax())) > 0) {
+            throw new ApiException(ErrorCode.DAILY_LIMIT_EXCEEDED,
+                    "Transfers can total at most " + limits.transferDailyMax() + " VND per day");
         }
         if (from.getCurrency() != to.getCurrency()) {
             throw new ApiException(ErrorCode.CURRENCY_MISMATCH, "The wallets use different currencies");

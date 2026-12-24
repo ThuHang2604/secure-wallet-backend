@@ -2,8 +2,6 @@ package com.ewallet.service.impl;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -71,11 +69,8 @@ public class TopUpServiceImpl implements TopUpService {
             throw new ApiException(ErrorCode.LIMIT_EXCEEDED,
                     "A top-up can be at most " + limits.topUpMax() + " VND");
         }
-        Instant startOfDay = LocalDate.ofInstant(clock.instant(), limits.dayZone())
-                .atStartOfDay(limits.dayZone())
-                .toInstant();
         BigDecimal today = transactionRepository.sumCompletedSince(wallet.getUser().getId(), TransactionType.TOP_UP,
-                startOfDay);
+                limits.startOfDay(clock.instant()));
         if (today.add(amount).compareTo(BigDecimal.valueOf(limits.topUpDailyMax())) > 0) {
             throw new ApiException(ErrorCode.DAILY_LIMIT_EXCEEDED,
                     "Top-ups can total at most " + limits.topUpDailyMax() + " VND per day");

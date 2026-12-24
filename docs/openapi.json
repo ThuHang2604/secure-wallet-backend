@@ -2250,7 +2250,7 @@
                 }
               }
             },
-            "description" : "`RECIPIENT_NOT_FOUND`: No user can receive money under that username\n\n`SAME_WALLET`: The sender and the recipient are the same\n\n`WALLET_LOCKED`: A wallet involved is locked\n\n`CURRENCY_MISMATCH`: The wallets use different currencies\n\n`LIMIT_EXCEEDED`: The amount is over the limit for one transaction\n\n`INSUFFICIENT_FUNDS`: The balance is too low"
+            "description" : "`RECIPIENT_NOT_FOUND`: No user can receive money under that username\n\n`SAME_WALLET`: The sender and the recipient are the same\n\n`WALLET_LOCKED`: A wallet involved is locked\n\n`CURRENCY_MISMATCH`: The wallets use different currencies\n\n`LIMIT_EXCEEDED`: The amount is over the limit for one transaction\n\n`DAILY_LIMIT_EXCEEDED`: The amount would pass the daily limit\n\n`INSUFFICIENT_FUNDS`: The balance is too low"
           },
           "429" : {
             "content" : {

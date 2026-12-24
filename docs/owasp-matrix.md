@@ -2,7 +2,7 @@
 
 How this application handles each risk in the [OWASP Top 10:2025](https://owasp.org/Top10/2025/) and the [OWASP API Security Top 10:2023](https://owasp.org/API-Security/editions/2023/en/0x11-t10/), and what proves it. It covers this repository and [secure-wallet-frontend](https://github.com/ThuHang2604/secure-wallet-frontend). It is a self-review, not an audit or a certification.
 
-Checked on 2026-12-24 against backend `d9f0519` and frontend `c0bdeed`.
+First checked on 2026-12-24 against backend `d9f0519` and frontend `c0bdeed`. Later pull requests update the rows they change.
 
 | Status | Meaning |
 |---|---|
@@ -20,7 +20,7 @@ Checked on 2026-12-24 against backend `d9f0519` and frontend `c0bdeed`.
 | A03 Software Supply Chain Failures | Partially implemented | No image scan, SBOM or update bot |
 | A04 Cryptographic Failures | Partially implemented | No key rotation plan; database TLS is not enforced at startup |
 | A05 Injection | Partially implemented | No script policy in the web app's CSP |
-| A06 Insecure Design | Partially implemented | No daily transfer limit |
+| A06 Insecure Design | Partially implemented | Registration reveals which emails are taken |
 | A07 Authentication Failures | Partially implemented | Login time can reveal whether an email is registered |
 | A08 Software or Data Integrity Failures | Tested | One developer, so no second reviewer |
 | A09 Security Logging and Alerting Failures | Partially implemented | Events are recorded, but nobody is alerted |
@@ -108,14 +108,13 @@ Gaps:
 |---|---|---|
 | Simultaneous transfers cannot overdraw a wallet or deadlock | [TransferServiceImpl](../src/main/java/com/ewallet/service/impl/TransferServiceImpl.java) | [TransferConcurrencyIntegrationTest](../src/test/java/com/ewallet/TransferConcurrencyIntegrationTest.java) `concurrentTransfersCannotOverdrawAWallet`, [TransferConcurrencyIntegrationTest](../src/test/java/com/ewallet/TransferConcurrencyIntegrationTest.java) `oppositeTransfersDoNotDeadlock` |
 | A repeated request moves money once | [Idempotency](../src/main/java/com/ewallet/service/Idempotency.java) | [TransferConcurrencyIntegrationTest](../src/test/java/com/ewallet/TransferConcurrencyIntegrationTest.java) `twoParallelRequestsWithOneKeyMakeOneTransfer`, [TransferIntegrationTest](../src/test/java/com/ewallet/TransferIntegrationTest.java) `aRetryReturnsTheFirstResultWithoutSendingAgain` |
-| Limits per transfer, per top-up and per day of top-ups | [MoneyLimits](../src/main/java/com/ewallet/config/MoneyLimits.java) | [TransferIntegrationTest](../src/test/java/com/ewallet/TransferIntegrationTest.java) `oneTransferHasAMaximum`, [TopUpIntegrationTest](../src/test/java/com/ewallet/TopUpIntegrationTest.java) `concurrentTopUpsCannotPassTheDailyMaximum` |
+| Limits per transfer, per top-up, and per day for each | [MoneyLimits](../src/main/java/com/ewallet/config/MoneyLimits.java) | [TransferIntegrationTest](../src/test/java/com/ewallet/TransferIntegrationTest.java) `oneTransferHasAMaximum`, [TopUpIntegrationTest](../src/test/java/com/ewallet/TopUpIntegrationTest.java) `concurrentTopUpsCannotPassTheDailyMaximum`, [TransferConcurrencyIntegrationTest](../src/test/java/com/ewallet/TransferConcurrencyIntegrationTest.java) `concurrentTransfersCannotPassTheDailyMaximum` |
 | A locked wallet can neither send nor receive | [Wallet](../src/main/java/com/ewallet/entity/Wallet.java) | [TransferIntegrationTest](../src/test/java/com/ewallet/TransferIntegrationTest.java) `aLockedWalletCanNeitherSendNorReceive` |
 | Admins can lock accounts and wallets, with a reason, but no endpoint changes a balance | [AdminController](../src/main/java/com/ewallet/controller/AdminController.java) | [AdminLockIntegrationTest](../src/test/java/com/ewallet/AdminLockIntegrationTest.java) `successesAreAuditedWithActorTargetAndReason` |
 | The user confirms the details before money moves, and a double click sends once | [TransactionConfirmation.tsx](https://github.com/ThuHang2604/secure-wallet-frontend/blob/main/src/components/TransactionConfirmation.tsx) | [TransferPage.test.tsx](https://github.com/ThuHang2604/secure-wallet-frontend/blob/main/src/features/transfer/TransferPage.test.tsx) |
 
-Gaps:
+Gap:
 
-- No limit on how much a user can transfer in a day.
 - Registration says when a username or email is taken, so it can be used to look for accounts. It is limited to 5 requests an hour per address.
 
 ### A07 Authentication Failures: Partially implemented
